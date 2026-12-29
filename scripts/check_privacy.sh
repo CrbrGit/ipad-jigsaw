@@ -18,7 +18,15 @@ grep -q 'NSPrivacyTracking</key>' App/PrivacyInfo.xcprivacy || fail "privacy man
 if [ $# -gt 0 ]; then
   app=$1
   [ -f "$app/PrivacyInfo.xcprivacy" ] || fail "privacy manifest not in the app"
-  if [ -d "$app/Frameworks" ] && [ -n "$(ls "$app/Frameworks")" ]; then ls "$app/Frameworks"; fail "embedded frameworks"; fi
+  embedded=
+  [ -d "$app/Frameworks" ] && embedded=$(ls "$app/Frameworks")
+  case "$app" in
+    *-iphonesimulator/*)
+      # Xcode 26 puts Apple's test frameworks into the app it builds for testing. Never accepted in an ipa.
+      embedded=$(printf '%s\n' "$embedded" | grep -vxE 'libXCTest(BundleInject|SwiftSupport)\.dylib|(Testing|XCTAutomationSupport|XCTest|XCTestCore|XCTestSupport|XCUIAutomation|XCUnit)\.framework' || true)
+      ;;
+  esac
+  if [ -n "$embedded" ]; then echo "$embedded"; fail "embedded frameworks"; fi
   for binary in "$app/Jigsaw" "$app"/*.dylib; do
     [ -f "$binary" ] || continue
     if otool -L "$binary" | grep -E '/(Network|CFNetwork|WebKit|SafariServices|StoreKit|AdSupport|AppTrackingTransparency|AdServices|CloudKit|GameKit|MultipeerConnectivity)\.framework'; then
