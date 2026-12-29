@@ -79,6 +79,27 @@ private func selfIntersects(_ p: [Point]) -> Bool {
         }
     }
 
+    /// Knobs must stay inside the margin the app draws around a cell, and must not all look alike.
+    @Test(arguments: CutStyle.allCases)
+    func knobsVaryAndStayInTheMargin(style: CutStyle) {
+        for seed in 0..<20 as Range<UInt32> {
+            let grid = PuzzleGrid(pieceCount: 100, aspect: 1.5)
+            let cut = Cut(grid: grid, style: style, seed: seed)
+            let size = max(grid.cellWidth, grid.cellHeight)
+            var heights: [Double] = []
+            for (i, o) in cut.outlines.enumerated() {
+                let home = grid.home(of: i)
+                var reach = 0.0
+                for p in o.sampled(stepsPerCurve: 8) {
+                    reach = max(reach, abs(p.x - home.x) - grid.cellWidth / 2, abs(p.y - home.y) - grid.cellHeight / 2)
+                }
+                #expect(reach < 0.39 * size)
+                heights.append(reach / size)
+            }
+            #expect(heights.max()! - heights.min()! > 0.08)
+        }
+    }
+
     @Test func sameSeedSameCut() {
         let grid = PuzzleGrid(pieceCount: 48, aspect: 1.5)
         for style in CutStyle.allCases {

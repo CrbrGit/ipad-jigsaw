@@ -34,7 +34,8 @@ public struct DropResult: Hashable, Sendable {
 
 /// All rules and state of one puzzle. Codable form is the save format; see shared/SPEC.md, "Save format".
 public struct Game: Codable, Hashable, Sendable {
-    public static let formatVersion = 1
+    /// 2: new piece shapes, so older saves would show different pieces.
+    public static let formatVersion = 2
     public static let trayCount = 4
     /// Snap distance as a fraction of the shorter cell side.
     public static let snapFraction = 0.24
@@ -209,21 +210,35 @@ public struct Game: Codable, Hashable, Sendable {
         groups[i].quarterTurns = (groups[i].quarterTurns + 1) % 4
     }
 
-    /// Ends a move: joins matching neighbours in reach and locks into the picture when in place.
+    /// Ends a move: joins matching neighbours in reach, and locks into the picture when in place and held there
+    /// by a corner or a locked neighbour. A piece that is right but touches nothing gives no sign of it.
     @discardableResult
-    public mutating func drop(group id: Int) -> DropResult {
+    public mutating func drop(group id: Int) -> DropResult { drop(group: id, anywhere: false) }
+
+    /// Whether a group lies in its final place and, unless `anywhere`, has something to hold on to.
+    private func locks(_ group: PieceGroup, anywhere: Bool = false) -> Bool {
+        group.quarterTurns == 0 && group.offset.length <= snapDistance
+            && (anywhere || group.pieces.contains { grid.isCorner($0) || grid.neighbours(of: $0).contains(where: locked.contains) })
+    }
+
+    private mutating func lock(at i: Int, into result: inout DropResult) {
+        let group = groups.remove(at: i)
+        result.locked += group.pieces
+        locked.formUnion(group.pieces)
+        result.removedGroups.append(group.id)
+    }
+
+    private mutating func drop(group id: Int, anywhere: Bool) -> DropResult {
         var result = DropResult(group: id)
         guard groups.contains(where: { $0.id == id }) else { return DropResult(group: nil) }
         moves += 1
         while true {
             guard let i = groups.firstIndex(where: { $0.id == id }) else { return result }
-            if groups[i].quarterTurns == 0, groups[i].offset.length <= snapDistance {
-                groups[i].offset = Point(0, 0)
-                result.locked += groups[i].pieces
-                locked.formUnion(groups[i].pieces)
-                result.removedGroups.append(id)
-                groups.remove(at: i)
+            if locks(groups[i], anywhere: anywhere) {
+                lock(at: i, into: &result)
                 result.group = nil
+                // Pieces that were waiting next to it in the right place now hold as well.
+                while let next = groups.firstIndex(where: { locks($0) }) { lock(at: next, into: &result) }
                 return result
             }
             guard let other = nearestMatch(for: i) else { return result }
@@ -274,6 +289,6 @@ public struct Game: Codable, Hashable, Sendable {
               let i = groups.firstIndex(where: { $0.id == id }) else { return DropResult(group: nil) }
         groups[i].quarterTurns = 0
         groups[i].offset = Point(0, 0)
-        return drop(group: id)
+        return drop(group: id, anywhere: true)
     }
 }

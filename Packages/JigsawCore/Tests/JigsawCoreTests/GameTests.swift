@@ -30,6 +30,24 @@ private func allPieces(_ g: Game) -> [Int] {
         #expect(game.groups.isEmpty)
     }
 
+    @Test func onlyConnectedPiecesLock() {
+        var game = makeGame(count: 100)
+        let columns = game.grid.columns, centre = 5 * columns + 5, edge = 5
+        func place(_ piece: Int) -> DropResult {
+            let id = game.takeFromTray(piece, to: game.grid.home(of: piece) + Point(1, 1))!
+            return game.drop(group: id)
+        }
+        #expect(!place(centre).snapped, "right place, but touching nothing")
+        #expect(!place(edge).snapped, "border pieces give nothing away either")
+        #expect(place(0).locked == [0], "a corner holds by itself")
+        for piece in 1..<(edge - 1) { #expect(place(piece).locked == [piece]) }
+        let last = place(edge - 1)
+        #expect(last.locked == [edge - 1, edge], "the waiting border piece locks with its neighbour")
+        #expect(last.removedGroups.count == 2 && last.group == nil)
+        #expect(game.group(containing: centre) != nil)
+        #expect(game.placeAtHome(centre).locked == [centre], "hints always place")
+    }
+
     @Test(arguments: 0..<4)
     func neighboursJoinAtEveryRotation(turns: Int) throws {
         var game = makeGame(rotates: true)

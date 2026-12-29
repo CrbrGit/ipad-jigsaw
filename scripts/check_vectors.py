@@ -49,6 +49,12 @@ def grid(count, aspect):
     return best[1:]
 
 
+KNOBS = [(0.115, 0.235, 0.52, 0.58), (0.150, 0.205, 0.50, 0.72), (0.085, 0.250, 0.62, 0.62),
+         (0.120, 0.265, 0.46, 0.34), (0.140, 0.270, 0.58, 0.60)]
+VARIATION = {"classic": (0.15, 0.12, 0.2, 0.08, 0.035, 0.05, 0.25),
+             "irregular": (0.17, 0.18, 0.32, 0.12, 0.05, 0.08, 0.27)}
+
+
 def cut(columns, rows, aspect, style, seed):
     rnd = Random(seed)
     classic = style == "classic"
@@ -59,8 +65,8 @@ def cut(columns, rows, aspect, style, seed):
         for c in range(columns + 1):
             x, y = c * cw, r * ch
             if not classic and 0 < r < rows and 0 < c < columns:
-                x += rnd.jitter(0.09) * cw
-                y += rnd.jitter(0.09) * ch
+                x += rnd.jitter(0.05) * cw
+                y += rnd.jitter(0.05) * ch
             corner[r, c] = (x, y)
 
     def side(p, q, border):
@@ -68,11 +74,29 @@ def cut(columns, rows, aspect, style, seed):
         if border:
             return [p, (p[0] + dx / 3, p[1] + dy / 3), (q[0] - dx / 3, q[1] - dy / 3), q]
         sign = 1 if rnd.u32() & 1 == 0 else -1
-        t = 0.1 + rnd.jitter(0.004) if classic else 0.095 + rnd.jitter(0.012)
-        a, b, c, d, e = (rnd.jitter(0.025 if classic else 0.045) for _ in range(5))
-        local = [(0.2, a), (0.5 + b + d, -t + c), (0.5 - t + b, t + c),
-                 (0.5 - 2 * t + b - d, 3 * t + c), (0.5 + 2 * t + b - d, 3 * t + c), (0.5 + t + b, t + c),
-                 (0.5 + b + d, -t + c), (0.8, e)]
+        hw, hh, hn, hk = KNOBS[rnd.u32() % 5]
+        position, size, asymmetry, roundness, lean, bow, room = VARIATION[style]
+        u = min(cw, ch)
+        length = math.sqrt(dx * dx + dy * dy)
+        dx, dy = dx / length, dy / length
+        c = (0.5 + rnd.jitter(position)) * length
+        w = hw * (1 + rnd.jitter(size)) * u
+        a = rnd.jitter(asymmetry)
+        left, right = w * (1 + a), w * (1 - a)
+        n = w * hn * (1 + rnd.jitter(size))
+        h = hh * (1 + rnd.jitter(size)) * u
+        k = hk + rnd.jitter(roundness)
+        lean, bow1, bow2 = (rnd.jitter(x) * u for x in (lean, bow, bow))
+        room = min(room * u + max(left, right) + abs(lean), length / 2)
+        c = min(max(c, room), length - room)
+        A, B, T = c - n + 0.3 * lean, c + n + 0.3 * lean, c + lean
+        F, G = T - left, T + right
+        p_, q_ = 0.3 * h, 0.66 * h
+        r_ = q_ - p_
+        e_ = q_ + k * (h - q_)
+        local = [(A / 2, bow1), (A, -0.12 * h), (A, p_), (A, p_ + 0.35 * r_), (F, q_ - 0.55 * r_), (F, q_),
+                 (F, e_), (T - k * left, h), (T, h), (T + k * right, h), (G, e_), (G, q_),
+                 (G, q_ - 0.55 * r_), (B, p_ + 0.35 * r_), (B, p_), (B, -0.12 * h), ((B + length) / 2, bow2)]
         return [p] + [(p[0] + dx * l - dy * sign * w, p[1] + dy * l + dx * sign * w) for l, w in local] + [q]
 
     h = {(r, c): side(corner[r, c], corner[r, c + 1], r in (0, rows)) for r in range(rows + 1) for c in range(columns)}

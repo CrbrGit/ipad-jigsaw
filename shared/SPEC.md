@@ -30,22 +30,51 @@ With `cell = A * rows / columns`, the score is `max(cell, 1 / cell) - 1 + 2 * |c
 
 Draw from `Random(seed)` in this order.
 
-1. **Corners**, row by row including the border. Style `irregular` moves each corner that is not on the border by `jitter(0.09) * cellWidth` in x, then `jitter(0.09) * cellHeight` in y. Style `classic` draws nothing.
+1. **Corners**, row by row including the border. Style `irregular` moves each corner that is not on the border by `jitter(0.05) * cellWidth` in x, then `jitter(0.05) * cellHeight` in y. Style `classic` draws nothing.
 2. **Horizontal sides**, row by row, left to right; then **vertical sides**, row by row, top to bottom.
    - A border side is one straight curve with its control points at one and two thirds. It draws nothing.
-   - An inner side draws: direction (`+1` if the draw is even, else `-1`), `t`, then `a b c d e`.
+   - An inner side draws, in this order: direction `s` (`+1` if the draw is even, else `-1`), knob type `index(5)`, then the nine values below.
 
-| | classic | irregular |
+Lengths are in units of `u = min(cellWidth, cellHeight)`; `L` is the length of the side.
+
+| Knob type | half width `hw` | height `hh` | neck `hn` | roundness `hk` |
+|---|---|---|---|---|
+| 0 round | 0.115 | 0.235 | 0.52 | 0.58 |
+| 1 wide | 0.150 | 0.205 | 0.50 | 0.72 |
+| 2 slim | 0.085 | 0.250 | 0.62 | 0.62 |
+| 3 pointed | 0.120 | 0.265 | 0.46 | 0.34 |
+| 4 large | 0.140 | 0.270 | 0.58 | 0.60 |
+
+| Variation | classic | irregular |
 |---|---|---|
-| `t` | `0.1 + jitter(0.004)` | `0.095 + jitter(0.012)` |
-| `a` to `e` | `jitter(0.025)` | `jitter(0.045)` |
+| `position` | 0.15 | 0.17 |
+| `size` | 0.12 | 0.18 |
+| `asymmetry` | 0.2 | 0.32 |
+| `roundness` | 0.08 | 0.12 |
+| `lean` | 0.035 | 0.05 |
+| `bow` | 0.05 | 0.08 |
+| `room` | 0.25 | 0.27 |
 
-An inner side from P to Q is three cubic Bézier curves. In local coordinates `(l, w)`, with D = Q - P, a point is `P + D * l + (-D.y, D.x) * direction * w`:
+    c = (0.5 + jitter(position)) * L
+    w = hw * (1 + jitter(size)) * u
+    a = jitter(asymmetry);  left = w * (1 + a);  right = w * (1 - a)
+    n = w * hn * (1 + jitter(size))
+    h = hh * (1 + jitter(size)) * u
+    k = hk + jitter(roundness)
+    lean = jitter(lean) * u;  bow1 = jitter(bow) * u;  bow2 = jitter(bow) * u
+    room = min(room * u + max(left, right) + |lean|, L / 2);  c = clamp(c, room, L - room)
 
-    (0, 0)
-    (0.2, a)                 (0.5 + b + d, -t + c)      (0.5 - t + b, t + c)
-    (0.5 - 2t + b - d, 3t + c)  (0.5 + 2t + b - d, 3t + c)  (0.5 + t + b, t + c)
-    (0.5 + b + d, -t + c)    (0.8, e)                   (1, 0)
+    A = c - n + 0.3 * lean;  B = c + n + 0.3 * lean;  T = c + lean;  F = T - left;  G = T + right
+    p = 0.3 * h;  q = 0.66 * h;  r = q - p;  e = q + k * (h - q)
+
+An inner side from P to Q is six cubic Bézier curves. With `d = (Q - P) / L`, the local point `(l, v)` is `P + d * l + (-d.y, d.x) * s * v`. Control points and ends, after the start `(0, 0)`:
+
+    (A / 2, bow1)      (A, -0.12h)            (A, p)
+    (A, p + 0.35r)     (F, q - 0.55r)         (F, q)
+    (F, e)             (T - k * left, h)      (T, h)
+    (T + k * right, h) (G, e)                 (G, q)
+    (G, q - 0.55r)     (B, p + 0.35r)         (B, p)
+    (B, -0.12h)        ((B + L) / 2, bow2)    Q
 
 A piece's outline is top side, right side, bottom side reversed, left side reversed.
 
@@ -53,9 +82,12 @@ A piece's outline is top side, right side, bottom side reversed, left side rever
 
 - A new game draws from `Random(seed xor 0x5A5A5A5A)`: shuffle all pieces into tray 0, then, if rotation is on, one `index(4)` of quarter turns per piece in tray order.
 - A loose group holds pieces with one shared `offset` and `quarterTurns`. A home-space point `p` is shown at `turn(p, quarterTurns) + offset`; one turn maps `(x, y)` to `(-y, x)`, clockwise on screen.
-- Snap distance is `0.24 * min(cellWidth, cellHeight)`. When a group is dropped, repeat:
-  1. If it is unrotated and `|offset|` is within the snap distance, its pieces lock into the picture. Stop.
+- Snap distance is `0.24 * min(cellWidth, cellHeight)`.
+- A loose group *holds* when it is unrotated, `|offset|` is within the snap distance, and it contains a corner piece or a neighbour of a locked piece. A piece that lies right but touches nothing must not react.
+- When a group is dropped, repeat:
+  1. If it holds, its pieces lock into the picture. Then every other group that now holds locks too, until none is left. Stop.
   2. Otherwise find the closest loose group with equal turns, offset within the snap distance, and at least one neighbouring piece. The dropped group takes that group's offset and absorbs it. If there is none, stop.
+- A piece placed by a hint locks in any case.
 - The puzzle is complete when every piece is locked, or when one loose group holds them all.
 
 ## Daily picture
@@ -64,11 +96,11 @@ A piece's outline is top side, right side, bottom side reversed, left side rever
 
 ## Save format
 
-JSON, version 1. Shapes are never stored, since the seed reproduces them.
+JSON, version 2 (version 1 had other piece shapes). Shapes are never stored, since the seed reproduces them.
 
 | Key | Value |
 |---|---|
-| `version` | 1; reject anything else |
+| `version` | 2; reject anything else |
 | `picture` | Catalog id, or an id of an imported picture |
 | `grid` | `columns`, `rows`, `aspect` |
 | `style`, `seed`, `rotates` | Cut and options |
@@ -78,7 +110,3 @@ JSON, version 1. Shapes are never stored, since the seed reproduces them.
 | `hintsUsed`, `moves`, `elapsedSeconds`, `nextGroupID` | Counters |
 
 Every piece appears exactly once across `locked`, `groups` and `trays`; reject the save otherwise.
-
-## Credit
-
-The knob shape follows the well-known three-curve template popularised by Draradech's jigsaw generator.

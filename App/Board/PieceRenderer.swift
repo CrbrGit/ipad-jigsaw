@@ -10,7 +10,7 @@ nonisolated struct PieceRenderer: Sendable {
     let scale: Double
 
     /// Space around the cell that holds knobs, as a fraction of the longer cell side.
-    static let marginFraction = 0.36
+    static let marginFraction = 0.4
 
     var margin: Double { max(cut.grid.cellWidth, cut.grid.cellHeight) * Self.marginFraction }
 
