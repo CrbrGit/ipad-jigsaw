@@ -1,0 +1,62 @@
+name: App
+
+# Started by hand only: macOS minutes are limited while the repository is private.
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Run unit and UI tests
+        type: boolean
+        default: true
+      ipa:
+        description: Also build the unsigned ipa
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SIMULATOR_OS: "27.2"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - run: command -v xcodegen || brew install --quiet xcodegen
+      - name: Build and static checks
+        run: scripts/build.sh sim
+      - name: Tests
+        if: inputs.tests
+        run: scripts/build.sh test
+      - name: Unsigned ipa
+        if: inputs.ipa
+        run: scripts/build.sh ipa
+      - name: Collect screenshots
+        if: ${{ !cancelled() && inputs.tests }}
+        run: |
+          for result in build/*.xcresult; do
+            [ -e "$result" ] || continue
+            xcrun xcresulttool export attachments --path "$result" --output-path build/screenshots
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && inputs.tests }}
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && inputs.ipa }}
+        with:
+          name: ipa
+          path: build/Jigsaw.ipa
+          if-no-files-found: ignore
+          retention-days: 7

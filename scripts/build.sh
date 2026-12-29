@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs on a Mac with Xcode 27.
 #   scripts/build.sh sim          build for the simulator and run all static checks
-#   scripts/build.sh test [name]  unit and UI tests; name is a simulator, default "iPad Pro 13-inch (M5)"
+#   scripts/build.sh test [name]  unit and UI tests; name is a simulator, default "iPad Pro 13-inch (M5)";
+#                                 set SIMULATOR_OS to choose its version
 #   scripts/build.sh ipa          unsigned build/Jigsaw.ipa for AltStore or SideStore
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,7 +24,7 @@ case "${1:-sim}" in
     out="build/$(echo "$device-${3:-all}" | tr -c 'A-Za-z0-9\n' '_').xcresult"
     rm -rf "$out"
     set +e
-    xcodebuild test-without-building "${common[@]}" -destination "platform=iOS Simulator,name=$device" \
+    xcodebuild test-without-building "${common[@]}" -destination "platform=iOS Simulator,name=$device${SIMULATOR_OS:+,OS=$SIMULATOR_OS}" \
       -resultBundlePath "$out" ${only[@]+"${only[@]}"} | grep -E '^(Test|✔|✘|◇ Test run|\*\*)|error:|failed|passed'
     status=${PIPESTATUS[0]}
     set -e
