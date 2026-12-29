@@ -1,0 +1,10 @@
+# Third-party skills: PolyForm Perimeter licence, local use only
+.claude/skills/
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcodeproj/
+*.ipa
+.work/
+.mac.env
