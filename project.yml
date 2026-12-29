@@ -39,7 +39,6 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, fr]
         UILaunchScreen: {}
-        UIRequiresFullScreen: false
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -61,7 +60,7 @@ targets:
     platform: iOS
     sources: [UITests]
     dependencies: [{ target: Jigsaw }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }
 schemes:
   Jigsaw:
     build: { targets: { Jigsaw: all } }
