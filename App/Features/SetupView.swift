@@ -27,7 +27,14 @@ struct SetupView: View {
                     preview
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Number of pieces").font(.headline)
+                            HStack {
+                                Text("Number of pieces").font(.headline)
+                                Spacer()
+                                if let bestTime {
+                                    Label("Your best time: \(TimeText.clock(bestTime))", systemImage: "stopwatch")
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
                             sizePicker
                         }
                         Picker("Cut", selection: $style) {
@@ -40,16 +47,12 @@ struct SetupView: View {
                             Text("Pieces start turned. Tap one to turn it.")
                         }
                     }
-                    if let bestTime {
-                        Label("Your best time: \(TimeText.clock(bestTime))", systemImage: "stopwatch")
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 .padding(24)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
-            .safeAreaInset(edge: .bottom) { buttons }
+            .safeAreaBar(edge: .bottom) { buttons }
             .navigationTitle(PictureTitle.of(picture.id))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -76,7 +79,7 @@ struct SetupView: View {
         .aspectRatio(aspect, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 10))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-        .frame(maxHeight: 360)
+        .frame(maxHeight: 240)
         .accessibilityHidden(true)
     }
 

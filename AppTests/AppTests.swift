@@ -57,7 +57,9 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
     }
 
     @Test func finishingRecordsResultAndBest() throws {
-        let (store, _) = try makeStore()
+        let (store, container) = try makeStore()
+        // The context does not keep its container alive.
+        defer { withExtendedLifetime(container) {} }
         var game = makeGame()
         try store.save(game)
         game.elapsedSeconds = 100

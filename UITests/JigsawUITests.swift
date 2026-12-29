@@ -53,7 +53,7 @@ final class JigsawUITests: XCTestCase {
         sleep(1)
         keep("board")
 
-        firstPiece(app).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.4)))
+        firstPiece(app).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)))
         XCTAssertEqual(count(app, tray: 0), total - 1)
         firstPiece(app).press(forDuration: 0.05, thenDragTo: app.buttons["tray-1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
         XCTAssertEqual(count(app, tray: 0), total - 2)
@@ -91,7 +91,7 @@ final class JigsawUITests: XCTestCase {
         let app = launch(["-pieceCount", "500"])
         openDaily(app, size: 500)
         XCTAssertGreaterThan(count(app, tray: 0), 440)
-        app.buttons["edges"].tap()
+        app.switches["edges"].tap()
         sleep(1)
         keep("500-edges")
     }
@@ -129,8 +129,13 @@ final class JigsawUITests: XCTestCase {
     }
 
     private func openTab(_ app: XCUIApplication, _ name: String) {
-        let tab = app.tabBars.buttons[name].exists ? app.tabBars.buttons[name] : app.buttons[name].firstMatch
-        XCTAssert(tab.waitForExistence(timeout: 10))
+        // A tab is a cell in the sidebar (landscape) and a button in the bar (portrait).
+        let bar = app.buttons[name].firstMatch
+        let sidebar = app.cells.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        let deadline = Date.now.addingTimeInterval(15)
+        while !bar.exists, !sidebar.exists, Date.now < deadline { usleep(300_000) }
+        let tab = sidebar.exists ? sidebar : bar
+        XCTAssert(tab.exists)
         tab.tap()
     }
 }
