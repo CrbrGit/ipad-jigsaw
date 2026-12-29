@@ -62,7 +62,8 @@ def convert(data, entry):
         raise ValueError(f"too small: {image.size}")
     image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
     PICTURES.mkdir(parents=True, exist_ok=True)
-    # Saved without any metadata of the original.
+    # Drop everything the original carried: EXIF, GPS, XMP and comments can hold private details.
+    image.info = {}
     image.save(PICTURES / f"{entry['id']}.jpg", quality=82, optimize=True, progressive=True)
 
 
@@ -108,7 +109,7 @@ def check(sources):
         with Image.open(PICTURES / name) as image:
             if max(image.size) < MIN_SIDE or not 0.5 <= image.width / image.height <= 2:
                 errors.append(f"{name}: unsuitable size {image.size}")
-            if image.getexif():
+            if image.getexif() or {"exif", "xmp", "comment", "photoshop"} & set(image.info):
                 errors.append(f"{name}: contains metadata")
     return errors
 
