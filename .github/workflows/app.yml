@@ -8,6 +8,14 @@ on:
         description: Run unit and UI tests
         type: boolean
         default: true
+      device:
+        description: Simulator
+        type: string
+        default: iPad Pro 13-inch (M5)
+      only:
+        description: Run only this test target
+        type: string
+        default: ""
       ipa:
         description: Also build the unsigned ipa
         type: boolean
@@ -35,7 +43,10 @@ jobs:
         run: scripts/build.sh sim
       - name: Tests
         if: inputs.tests
-        run: scripts/build.sh test
+        env:
+          DEVICE: ${{ inputs.device }}
+          ONLY: ${{ inputs.only }}
+        run: scripts/watch_connections.sh scripts/build.sh test "$DEVICE" "$ONLY"
       - name: Unsigned ipa
         if: inputs.ipa
         run: scripts/build.sh ipa
