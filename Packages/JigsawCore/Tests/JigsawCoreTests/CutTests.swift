@@ -29,7 +29,7 @@ private func selfIntersects(_ p: [Point]) -> Bool {
 @Suite struct CutTests {
     @Test(arguments: sizes, aspects)
     func gridIsCloseToTheRequest(count: Int, aspect: Double) {
-        let grid = Grid(pieceCount: count, aspect: aspect)
+        let grid = PuzzleGrid(pieceCount: count, aspect: aspect)
         #expect(abs(Double(grid.pieceCount - count)) / Double(count) <= 0.17)
         let cell = grid.cellWidth / grid.cellHeight
         // 12 pieces on a 1:2 picture cannot be squarer than 3:2.
@@ -38,7 +38,7 @@ private func selfIntersects(_ p: [Point]) -> Bool {
 
     @Test(arguments: CutStyle.allCases, [1, 2, 3, 99] as [UInt32])
     func neighboursShareExactlyTheSameEdge(style: CutStyle, seed: UInt32) {
-        let grid = Grid(pieceCount: 100, aspect: 1.5)
+        let grid = PuzzleGrid(pieceCount: 100, aspect: 1.5)
         let cut = Cut(grid: grid, style: style, seed: seed)
         func directed(_ o: Outline) -> [[Point]] {
             var from = o.start
@@ -57,7 +57,7 @@ private func selfIntersects(_ p: [Point]) -> Bool {
 
     @Test(arguments: CutStyle.allCases, sizes)
     func piecesAreClosedAndCoverThePicture(style: CutStyle, count: Int) {
-        let grid = Grid(pieceCount: count, aspect: 4.0 / 3)
+        let grid = PuzzleGrid(pieceCount: count, aspect: 4.0 / 3)
         let cut = Cut(grid: grid, style: style, seed: 7)
         var total = 0.0
         for o in cut.outlines {
@@ -72,7 +72,7 @@ private func selfIntersects(_ p: [Point]) -> Bool {
     @Test(arguments: CutStyle.allCases, 0..<12)
     func outlinesNeverCrossThemselves(style: CutStyle, seed: Int) {
         for aspect in [4.0 / 3, 0.5, 1.0] {
-            let cut = Cut(grid: Grid(pieceCount: 100, aspect: aspect), style: style, seed: UInt32(seed))
+            let cut = Cut(grid: PuzzleGrid(pieceCount: 100, aspect: aspect), style: style, seed: UInt32(seed))
             for (i, o) in cut.outlines.enumerated() {
                 #expect(!selfIntersects(o.sampled(stepsPerCurve: 8)), "piece \(i)")
             }
@@ -80,7 +80,7 @@ private func selfIntersects(_ p: [Point]) -> Bool {
     }
 
     @Test func sameSeedSameCut() {
-        let grid = Grid(pieceCount: 48, aspect: 1.5)
+        let grid = PuzzleGrid(pieceCount: 48, aspect: 1.5)
         for style in CutStyle.allCases {
             #expect(Cut(grid: grid, style: style, seed: 5).outlines == Cut(grid: grid, style: style, seed: 5).outlines)
             #expect(Cut(grid: grid, style: style, seed: 5).outlines != Cut(grid: grid, style: style, seed: 6).outlines)

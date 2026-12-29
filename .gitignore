@@ -8,3 +8,4 @@ DerivedData/
 *.ipa
 .work/
 .mac.env
+__pycache__/

@@ -5,13 +5,13 @@ public enum CutStyle: String, Codable, CaseIterable, Sendable {
 
 /// The outlines of every piece, fully determined by grid, style and seed. See shared/SPEC.md, "Cut".
 public struct Cut: Sendable {
-    public let grid: Grid
+    public let grid: PuzzleGrid
     public let style: CutStyle
     public let seed: UInt32
     /// Row-major outlines in board space, clockwise from the top-left corner.
     public let outlines: [Outline]
 
-    public init(grid: Grid, style: CutStyle, seed: UInt32) {
+    public init(grid: PuzzleGrid, style: CutStyle, seed: UInt32) {
         self.grid = grid
         self.style = style
         self.seed = seed

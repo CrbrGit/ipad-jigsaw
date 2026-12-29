@@ -1,6 +1,6 @@
 /// Loose pieces joined together, moving as one rigid body.
 /// A home-space point `p` sits on the table at `p.rotated(quarterTurns) + offset`.
-public struct Group: Codable, Hashable, Sendable, Identifiable {
+public struct PieceGroup: Codable, Hashable, Sendable, Identifiable {
     public let id: Int
     public internal(set) var pieces: [Int]
     public internal(set) var offset: Point
@@ -41,14 +41,14 @@ public struct Game: Codable, Hashable, Sendable {
 
     public let version: Int
     public let picture: String
-    public let grid: Grid
+    public let grid: PuzzleGrid
     public let style: CutStyle
     public let seed: UInt32
     public let rotates: Bool
 
     public private(set) var locked: Set<Int> = []
     /// Drawn in order: the last one is on top.
-    public private(set) var groups: [Group] = []
+    public private(set) var groups: [PieceGroup] = []
     /// Tray 0 is the main one; the others are for sorting.
     public private(set) var trays: [[TrayPiece]]
     public private(set) var hintsUsed = 0
@@ -56,7 +56,7 @@ public struct Game: Codable, Hashable, Sendable {
     public var elapsedSeconds: Double = 0
     private var nextGroupID = 0
 
-    public init(picture: String, grid: Grid, style: CutStyle, seed: UInt32, rotates: Bool) {
+    public init(picture: String, grid: PuzzleGrid, style: CutStyle, seed: UInt32, rotates: Bool) {
         version = Self.formatVersion
         self.picture = picture
         self.grid = grid
@@ -84,12 +84,12 @@ public struct Game: Codable, Hashable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .version, in: c, debugDescription: "Unknown save version \(version)")
         }
         picture = try c.decode(String.self, forKey: .picture)
-        grid = try c.decode(Grid.self, forKey: .grid)
+        grid = try c.decode(PuzzleGrid.self, forKey: .grid)
         style = try c.decode(CutStyle.self, forKey: .style)
         seed = try c.decode(UInt32.self, forKey: .seed)
         rotates = try c.decode(Bool.self, forKey: .rotates)
         locked = Set(try c.decode([Int].self, forKey: .locked))
-        groups = try c.decode([Group].self, forKey: .groups)
+        groups = try c.decode([PieceGroup].self, forKey: .groups)
         trays = try c.decode([[TrayPiece]].self, forKey: .trays)
         hintsUsed = try c.decode(Int.self, forKey: .hintsUsed)
         moves = try c.decode(Int.self, forKey: .moves)
@@ -137,8 +137,8 @@ public struct Game: Codable, Hashable, Sendable {
         return Double(locked.count + joins) / Double(grid.pieceCount)
     }
 
-    public func group(_ id: Int) -> Group? { groups.first { $0.id == id } }
-    public func group(containing piece: Int) -> Group? { groups.first { $0.pieces.contains(piece) } }
+    public func group(_ id: Int) -> PieceGroup? { groups.first { $0.id == id } }
+    public func group(containing piece: Int) -> PieceGroup? { groups.first { $0.pieces.contains(piece) } }
 
     // MARK: Moving
 
@@ -151,7 +151,7 @@ public struct Game: Codable, Hashable, Sendable {
             let offset = position - grid.home(of: piece).rotated(quarterTurns: entry.quarterTurns)
             let id = nextGroupID
             nextGroupID += 1
-            groups.append(Group(id: id, pieces: [piece], offset: offset, quarterTurns: entry.quarterTurns))
+            groups.append(PieceGroup(id: id, pieces: [piece], offset: offset, quarterTurns: entry.quarterTurns))
             return id
         }
         return nil

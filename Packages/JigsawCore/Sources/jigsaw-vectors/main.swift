@@ -5,8 +5,8 @@ import JigsawCore
 
 struct RandomCase: Encodable { let seed: UInt32; let values: [UInt32] }
 struct GridCase: Encodable { let pieceCount: Int; let aspect: Double; let columns: Int; let rows: Int }
-struct CutCase: Encodable { let grid: Grid; let style: CutStyle; let seed: UInt32; let outlines: [Outline] }
-struct NewGameCase: Encodable { let grid: Grid; let seed: UInt32; let rotates: Bool; let tray: [TrayPiece] }
+struct CutCase: Encodable { let grid: PuzzleGrid; let style: CutStyle; let seed: UInt32; let outlines: [Outline] }
+struct NewGameCase: Encodable { let grid: PuzzleGrid; let seed: UInt32; let rotates: Bool; let tray: [TrayPiece] }
 struct DailyCase: Encodable { let year: Int; let month: Int; let day: Int; let dayNumber: Int; let count: Int; let index: Int }
 struct Vectors: Encodable {
     let random: [RandomCase]
@@ -24,16 +24,16 @@ let vectors = Vectors(
     },
     grids: [12, 24, 48, 100, 200, 300, 500, 1000].flatMap { count in
         [4.0 / 3, 3.0 / 4, 1, 1.5, 16.0 / 9, 0.5].map { aspect in
-            let grid = Grid(pieceCount: count, aspect: aspect)
+            let grid = PuzzleGrid(pieceCount: count, aspect: aspect)
             return GridCase(pieceCount: count, aspect: aspect, columns: grid.columns, rows: grid.rows)
         }
     },
     cuts: CutStyle.allCases.map { style in
-        let grid = Grid(columns: 4, rows: 3, aspect: 1.5)
+        let grid = PuzzleGrid(columns: 4, rows: 3, aspect: 1.5)
         return CutCase(grid: grid, style: style, seed: 42, outlines: Cut(grid: grid, style: style, seed: 42).outlines)
     },
     newGames: [false, true].map { rotates in
-        let grid = Grid(columns: 4, rows: 3, aspect: 1.5)
+        let grid = PuzzleGrid(columns: 4, rows: 3, aspect: 1.5)
         let game = Game(picture: "sample", grid: grid, style: .classic, seed: 42, rotates: rotates)
         return NewGameCase(grid: grid, seed: 42, rotates: rotates, tray: game.trays[0])
     },

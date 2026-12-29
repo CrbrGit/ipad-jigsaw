@@ -1,5 +1,5 @@
 /// How a picture is divided. Board space has a fixed area of 1,000,000 with the picture's aspect ratio; y points down.
-public struct Grid: Codable, Hashable, Sendable {
+public struct PuzzleGrid: Codable, Hashable, Sendable {
     public let columns: Int
     public let rows: Int
     /// Picture width divided by height.

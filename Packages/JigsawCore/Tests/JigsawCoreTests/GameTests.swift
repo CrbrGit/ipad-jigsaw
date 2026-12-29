@@ -3,7 +3,7 @@ import Testing
 @testable import JigsawCore
 
 private func makeGame(count: Int = 24, rotates: Bool = false, seed: UInt32 = 3) -> Game {
-    Game(picture: "p", grid: Grid(pieceCount: count, aspect: 1.5), style: .classic, seed: seed, rotates: rotates)
+    Game(picture: "p", grid: PuzzleGrid(pieceCount: count, aspect: 1.5), style: .classic, seed: seed, rotates: rotates)
 }
 
 private func allPieces(_ g: Game) -> [Int] {
