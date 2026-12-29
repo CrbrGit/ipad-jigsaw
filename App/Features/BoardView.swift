@@ -119,12 +119,7 @@ struct BoardView: View {
                     dismiss()
                 }
                 .accessibilityIdentifier("close-board")
-                if showsTimer {
-                    Text(TimeText.clock(model.elapsedSeconds)).monospacedDigit().font(.headline)
-                        .padding(.horizontal, 16).frame(height: 44).glassEffect()
-                        .accessibilityLabel(Text("Time played"))
-                        .accessibilityValue(Text(TimeText.clock(model.elapsedSeconds)))
-                }
+                if showsTimer { ClockLabel(model: model) }
                 Spacer()
                 Menu("Hint", systemImage: "lightbulb") {
                     Button("Show Where a Piece Goes", systemImage: "scope") { model.showHint() }
@@ -185,6 +180,18 @@ struct BoardView: View {
         .accessibilityValue(Text("\(count) pieces"))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tray-\(index)")
+    }
+}
+
+/// A view of its own, so that a tick redraws only the clock and not the menus next to it.
+private struct ClockLabel: View {
+    let model: BoardModel
+
+    var body: some View {
+        Text(TimeText.clock(model.elapsedSeconds)).monospacedDigit().font(.headline)
+            .padding(.horizontal, 16).frame(height: 44).glassEffect()
+            .accessibilityLabel(Text("Time played"))
+            .accessibilityValue(Text(TimeText.clock(model.elapsedSeconds)))
     }
 }
 

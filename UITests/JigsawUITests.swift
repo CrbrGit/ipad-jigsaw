@@ -73,9 +73,18 @@ final class JigsawUITests: XCTestCase {
     func testFinishShowsUpInGallery() {
         let app = launch(["-nearly-done"])
         openDaily(app)
-        for _ in 0..<3 {
+        for left in [2, 1, 0] {
             app.buttons["hint"].tap()
-            app.buttons["Place a Piece for Me"].tap()
+            let place = app.buttons["Place a Piece for Me"]
+            XCTAssert(place.waitForExistence(timeout: 10))
+            // The clock ticks while the menu is open; the menu must keep working.
+            usleep(2_500_000)
+            place.tap()
+            if left > 0 {
+                let tray = app.buttons["tray-0"]
+                expectation(for: NSPredicate { _, _ in self.count(app, tray: 0) == left }, evaluatedWith: tray)
+                waitForExpectations(timeout: 10)
+            }
         }
         keep("celebration")
         XCTAssert(app.buttons["done"].waitForExistence(timeout: 20))
