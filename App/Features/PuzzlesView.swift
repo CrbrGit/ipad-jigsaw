@@ -19,7 +19,12 @@ struct PuzzlesView: View {
         return Catalog.shared.pictures.filter { (category == nil || $0.category == category) && !(hidesFinished && done.contains($0.id)) }
     }
 
-    /// The app's own categories, then folders of the library with other names.
+    private var isEmpty: Bool {
+        _ = library.revision
+        return Catalog.shared.pictures.isEmpty
+    }
+
+    /// The known categories, then folders of the library with other names.
     private var categories: [PictureCategory] {
         _ = library.revision
         let more = Set(Catalog.shared.pictures.map(\.category)).subtracting(PictureCategory.known)
@@ -37,8 +42,8 @@ struct PuzzlesView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if let daily { DailyBanner(picture: daily, isDone: done.contains(daily.id)) }
                     if !saved.isEmpty { continueRow }
-                    categoryPicker
-                    if !done.isEmpty {
+                    if isEmpty { noPictures } else { categoryPicker }
+                    if !done.isEmpty, !isEmpty {
                         Toggle("Hide finished puzzles", isOn: $hidesFinished).fixedSize().accessibilityIdentifier("hide-finished")
                     }
                     LazyVGrid(columns: pictureColumns, spacing: 24) {
@@ -75,6 +80,20 @@ struct PuzzlesView: View {
         daily = today.picture(finished: done, stored: Set(Catalog.shared.pictures.map(\.id).filter(library.isStored)))
         let needs = PictureLibrary.Needs(games: Set(saved.map(\.pictureID)), finished: done, upcoming: Today.upcoming(), recent: RecentPictures.ids)
         Task(priority: .utility) { await library.update(needs) }
+    }
+
+    private var noPictures: some View {
+        ContentUnavailableView {
+            Label("No pictures yet", systemImage: "photo.on.rectangle")
+        } description: {
+            if library.isUsed {
+                Text("The pictures come from this app's own server. Check the internet connection, then open the app again.")
+            } else {
+                Text("Make puzzles from your own pictures")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 360)
+        .accessibilityIdentifier("no-pictures")
     }
 
     private var continueRow: some View {
@@ -145,9 +164,10 @@ struct Today {
     /// Ids of the picture chosen last and those planned after it.
     static func upcoming(defaults: UserDefaults = .standard) -> [String] { last(defaults).map { [$0.picture] + $0.queue } ?? [] }
 
-    /// The picture of this day. The first call of a day chooses it, if possible from `stored`.
+    /// The picture of this day, or nil while there are no pictures. The first call of a day chooses it, if possible from `stored`.
     func picture(finished: Set<String>, stored: Set<String>, defaults: UserDefaults = .standard) -> CatalogPicture? {
         let pictures = Catalog.shared.pictures, last = Self.last(defaults)
+        guard !pictures.isEmpty else { return nil }
         let choice = DailyChoice.plan(after: last, day: dayNumber, pictures: pictures.map(\.id), finished: finished, stored: stored,
                                       length: Self.ahead, seed: .random(in: .min ... .max))
         if choice != last { defaults.set(try? JSONEncoder().encode(choice), forKey: SettingKey.daily) }

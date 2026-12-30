@@ -1225,6 +1225,22 @@
         }
       }
     },
+    "No pictures yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pictures yet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore d'images"
+          }
+        }
+      }
+    },
     "No pieces left here.": {
       "localizations": {
         "en": {
@@ -1989,6 +2005,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quel plaisir, cette dernière pièce !"
+          }
+        }
+      }
+    },
+    "The pictures come from this app's own server. Check the internet connection, then open the app again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pictures come from this app's own server. Check the internet connection, then open the app again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les images viennent du serveur de cette app. Vérifiez la connexion à internet, puis rouvrez l'app."
           }
         }
       }

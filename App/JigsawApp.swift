@@ -24,7 +24,7 @@ struct JigsawApp: App {
 }
 
 /// Switches used by the automated tests only.
-enum LaunchOption: String {
+nonisolated enum LaunchOption: String {
     /// Keeps the database in memory.
     case uiTesting = "-ui-testing"
     /// Opens puzzles with all but three pieces placed.

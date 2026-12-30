@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Synchronization
 
-/// One of the app's own categories, or a folder of the server's library under its own name.
+/// One of the categories the app knows, or another folder of the server's library under its own name.
 nonisolated struct PictureCategory: Hashable, Identifiable, Codable {
     let name: String
     var id: String { name }
@@ -45,9 +45,7 @@ nonisolated struct PictureCategory: Hashable, Identifiable, Codable {
 
 nonisolated struct CatalogPicture: Codable, Identifiable, Hashable {
     let id: String
-    /// Name in the app itself. Pictures from the server have a version instead.
-    var file: String?
-    var version: String?
+    let version: String
     let category: PictureCategory
     let title: [String: String]
     var author: String?
@@ -56,7 +54,6 @@ nonisolated struct CatalogPicture: Codable, Identifiable, Hashable {
     /// No longer offered, but still needed for a puzzle in progress or a result.
     var gone: Bool?
 
-    var isFromLibrary: Bool { version != nil }
     var leaving: Self {
         var copy = self
         copy.gone = true
@@ -70,6 +67,7 @@ nonisolated struct CatalogPicture: Codable, Identifiable, Hashable {
     }
 }
 
+/// The pictures of the server's library, as far as this iPad knows them.
 nonisolated struct Catalog {
     /// Everything to choose from.
     let pictures: [CatalogPicture]
@@ -83,24 +81,11 @@ nonisolated struct Catalog {
         byID = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
     }
 
-    private struct File: Decodable { let pictures: [CatalogPicture] }
-
-    private static let bundled: [CatalogPicture] = {
-        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let file = try? JSONDecoder().decode(File.self, from: data) else {
-            assertionFailure("catalog.json is missing or damaged")
-            return []
-        }
-        return file.pictures
-    }()
-
-    private static let current = Mutex(Catalog(bundled))
+    private static let current = Mutex(Catalog([]))
     static var shared: Catalog { current.withLock { $0 } }
 
-    /// Replaces the pictures from the server.
-    static func offer(_ library: [CatalogPicture]) {
-        let catalog = Catalog(library + bundled)
+    static func offer(_ pictures: [CatalogPicture]) {
+        let catalog = Catalog(pictures)
         current.withLock { $0 = catalog }
     }
 

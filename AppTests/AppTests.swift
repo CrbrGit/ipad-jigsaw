@@ -1,11 +1,9 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 import JigsawCore
 import SwiftData
 import Synchronization
 import Testing
-import UniformTypeIdentifiers
 @testable import Jigsaw
 
 @MainActor
@@ -26,19 +24,7 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
     return context.makeImage()!
 }
 
-@MainActor @Suite struct CatalogTests {
-    @Test func everyPictureIsBundledCreditedAndTranslated() {
-        let pictures = Catalog.shared.pictures.filter { !$0.isFromLibrary }
-        #expect(pictures.count >= 60)
-        #expect(Set(pictures.map(\.id)).count == pictures.count)
-        for picture in pictures {
-            #expect(PictureFiles.load(picture.id, maxPixels: 64) != nil, "\(picture.id)")
-            #expect(picture.author?.isEmpty == false && picture.license?.isEmpty == false && picture.source?.hasPrefix("https://") == true)
-            #expect(picture.title["en"] != nil && picture.title["fr"] != nil)
-        }
-        for category in PictureCategory.known { #expect(pictures.contains { $0.category == category }) }
-    }
-
+@MainActor @Suite struct CalendarTests {
     @Test func todayFollowsTheLocalCalendar() throws {
         let moment = try Date("2028-02-29T23:30:00Z", strategy: .iso8601)
         let london = Today(date: moment, timeZone: try #require(TimeZone(identifier: "Europe/London")))
@@ -111,8 +97,14 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
 }
 
 @MainActor @Suite struct BoardTests {
+    /// An own photo, so that these tests do not depend on the library.
+    private static let picture: String = {
+        try! PictureFiles.saveImported(SampleLibrary.drawing(1, width: 1800, height: 1200), id: "my-board-tests")
+        return "my-board-tests"
+    }()
+
     private func makeModel(count: Int, rotates: Bool = false) async throws -> BoardModel {
-        let game = makeGame(count: count, rotates: rotates)
+        let game = makeGame(Self.picture, count: count, rotates: rotates)
         let assets = try #require(await BoardAssets.make(for: game))
         return BoardModel(game: game, assets: assets, table: .slate)
     }
@@ -137,7 +129,7 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
 
     /// The app may be closed after the last piece lands but before the result is recorded.
     @Test func reopeningACompletedGameFinishesIt() async throws {
-        var game = makeGame()
+        var game = makeGame(Self.picture)
         while let hint = game.nextHint() { game.placeAtHome(hint.piece) }
         let assets = try #require(await BoardAssets.make(for: game))
         let model = BoardModel(game: game, assets: assets, table: .slate)
@@ -152,24 +144,6 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
         model.onChange = { _ in saves += 1 }
         for _ in 0..<model.grid.pieceCount { model.placeOnePiece() }
         #expect(model.isFinished && saves == model.grid.pieceCount)
-    }
-}
-
-@MainActor
-struct TodayTests {
-    @Test func theChoiceIsStoredUntilTheNextDay() throws {
-        let name = "today-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        let day = Date(timeIntervalSince1970: 1_798_632_000), all = Catalog.shared.pictures
-        let first = try #require(Today(date: day, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults))
-        #expect(Today(date: day, timeZone: .gmt).picture(finished: [first.id], stored: [], defaults: defaults)?.id == first.id)
-        var seen: Set = [first.id]
-        for later in 1..<all.count {
-            let next = try #require(Today(date: day + Double(later) * 86_400, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults))
-            seen.insert(next.id)
-        }
-        #expect(seen.count == all.count)
     }
 }
 
@@ -208,16 +182,13 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
     private func id(_ n: Int) -> String { "p-" + String(repeating: "0", count: 16 - String(n).count) + String(n) }
 
     private func serve(_ numbers: [Int], extra: String = "") throws {
-        let jpeg = NSMutableData()
-        let destination = try #require(CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, testImage(), nil)
-        #expect(CGImageDestinationFinalize(destination))
+        let jpeg = try #require(SampleLibrary.jpeg(testImage()))
         let entries = numbers.map { #"{"id":"\#(id($0))","version":"0123456789","category":"Family","title":{"en":"Picture \#($0)"}}"# }
         let list = Data(#"{"format":1,"pictures":[\#((entries + (extra.isEmpty ? [] : [extra])).joined(separator: ","))]}"#.utf8)
         StubServer.answers.withLock { answers in
             answers = ["/puzzle/library/catalog.json": (200, list)]
             for number in numbers {
-                for kind in ["pictures", "thumbs"] { answers["/puzzle/library/\(kind)/\(id(number)).jpg"] = (200, jpeg as Data) }
+                for kind in ["pictures", "thumbs"] { answers["/puzzle/library/\(kind)/\(id(number)).jpg"] = (200, jpeg) }
             }
         }
     }
@@ -226,7 +197,30 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
         StubServer.answers.withLock { $0["/puzzle/library/catalog.json"] = (status, Data(text.utf8)) }
     }
 
-    private var offered: Set<String> { Set(Catalog.shared.pictures.filter(\.isFromLibrary).map(\.id)) }
+    private var offered: Set<String> { Set(Catalog.shared.pictures.map(\.id)) }
+
+    @Test func theChoiceIsStoredUntilTheNextDay() throws {
+        let name = "today-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let day = Date(timeIntervalSince1970: 1_798_632_000), all = (1...20).map {
+            CatalogPicture(id: id($0), version: "0123456789", category: .nature, title: [:])
+        }
+        #expect(Today(date: day, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults) == nil, "no pictures yet")
+        Catalog.offer(all)
+        let first = try #require(Today(date: day, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults))
+        #expect(Today(date: day, timeZone: .gmt).picture(finished: [first.id], stored: [], defaults: defaults)?.id == first.id)
+        var seen: Set = [first.id]
+        for later in 1..<all.count {
+            let next = try #require(Today(date: day + Double(later) * 86_400, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults))
+            seen.insert(next.id)
+        }
+        #expect(seen.count == all.count)
+        // An empty list for a while must not forget what was shown.
+        let before = Today.upcoming(defaults: defaults)
+        Catalog.offer([])
+        #expect(Today(date: day, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults) == nil && Today.upcoming(defaults: defaults) == before)
+    }
 
     @Test func newPicturesArriveAndRemovedOnesLeave() async throws {
         // Unusable entries are left out, the others still count.
@@ -257,7 +251,7 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
         await library.update(.init(games: [id(1)], upcoming: [id(2), id(3)], recent: [id(3), id(4)]))
         #expect(library.stored == [id(1), id(2), id(3), id(4)])
         #expect(all.allSatisfy { files.has(.thumbs, Catalog.shared.picture(id($0))!) })
-        #expect(!library.isStored(id(9)) && library.isStored("great-wave"))
+        #expect(!library.isStored(id(9)))
         #expect(await library.ensure(id(9)))
         #expect(library.isStored(id(9)))
         await library.update(.init(upcoming: [id(2)], recent: [id(9)]))
@@ -287,7 +281,7 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
     @Test(arguments: [true, false]) func aServerThatIsDownIsGivenUpSoon(answersCalls: Bool) async throws {
         try serve([1])
         await open().update(.init())
-        try files.write(Catalog.shared.all.filter(\.isFromLibrary) + [CatalogPicture(id: id(2), version: "0123456789", category: .nature, title: [:])])
+        try files.write(Catalog.shared.all + [CatalogPicture(id: id(2), version: "0123456789", category: .nature, title: [:])])
 
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
@@ -315,5 +309,12 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
         let library = PictureLibrary(base: nil, files: files)
         await library.update(.init())
         #expect(!library.isUsed && !FileManager.default.fileExists(atPath: files.folder.path))
+    }
+    /// What the UI tests play with.
+    @Test func samplePicturesAreUsable() {
+        SampleLibrary.make(in: files)
+        let library = PictureLibrary(base: nil, files: files)
+        #expect(offered.count == 12 && library.stored == offered)
+        #expect(Set(Catalog.shared.pictures.map(\.category)) == Set(PictureCategory.known))
     }
 }

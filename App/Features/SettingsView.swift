@@ -23,7 +23,7 @@ struct SettingsView: View {
                         ForEach(TableStyle.allCases) { Text($0.title).tag($0) }
                     }
                 }
-                if library.isUsed {
+                if library.isUsed, !Catalog.shared.pictures.isEmpty {
                     Section("Pictures") { Text(pictureStatus) }
                 }
                 Section {

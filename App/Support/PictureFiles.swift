@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Finds and decodes pictures, whether bundled, from the server or imported. Imported ones have ids starting with "my-".
+/// Finds and decodes pictures, whether from the server or imported. Imported ones have ids starting with "my-".
 nonisolated enum PictureFiles {
     static let maxPixels = 3000
 
@@ -13,9 +13,7 @@ nonisolated enum PictureFiles {
 
     static func url(for id: String) -> URL? {
         if isImported(id) { return importedFolder.appending(path: "\(id).heic") }
-        guard let picture = Catalog.shared.picture(id) else { return nil }
-        guard let file = picture.file else { return LibraryFiles.standard.url(.pictures, picture) }
-        return Bundle.main.resourceURL?.appending(path: "pictures/\(file)")
+        return Catalog.shared.picture(id).map { LibraryFiles.standard.url(.pictures, $0) }
     }
 
     /// Decodes at a reduced size without loading the full picture first. Applies the camera orientation.
@@ -35,7 +33,7 @@ nonisolated enum PictureFiles {
 
     /// For lists. Uses the small file of a picture from the server where that is enough, or all there is.
     static func loadSmall(_ id: String, maxPixels: Int) -> CGImage? {
-        guard let picture = Catalog.shared.picture(id), picture.isFromLibrary else { return load(id, maxPixels: maxPixels) }
+        guard let picture = Catalog.shared.picture(id) else { return load(id, maxPixels: maxPixels) }
         let small = LibraryFiles.standard.url(.thumbs, picture), large = LibraryFiles.standard.url(.pictures, picture)
         for url in maxPixels > 700 ? [large, small] : [small, large] {
             if let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = decode(source, maxPixels: maxPixels) { return image }

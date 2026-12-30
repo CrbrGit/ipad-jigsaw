@@ -38,12 +38,14 @@ nonisolated struct LibraryClient: Sendable {
 nonisolated struct LibraryFiles: Sendable {
     enum Kind: String, CaseIterable { case pictures, thumbs }
 
-    static let standard = LibraryFiles(folder: URL.applicationSupportDirectory.appending(path: "Library", directoryHint: .isDirectory))
+    static let standard = LibraryFiles(folder: LaunchOption.uiTesting.isSet
+        ? URL.temporaryDirectory.appending(path: "ui-testing-library", directoryHint: .isDirectory)
+        : URL.applicationSupportDirectory.appending(path: "Library", directoryHint: .isDirectory))
     let folder: URL
 
     private var list: URL { folder.appending(path: "catalog.json") }
 
-    func url(_ kind: Kind, _ picture: CatalogPicture) -> URL { folder.appending(path: "\(kind.rawValue)/\(picture.id)-\(picture.version ?? "").jpg") }
+    func url(_ kind: Kind, _ picture: CatalogPicture) -> URL { folder.appending(path: "\(kind.rawValue)/\(picture.id)-\(picture.version).jpg") }
 
     func has(_ kind: Kind, _ picture: CatalogPicture) -> Bool { FileManager.default.fileExists(atPath: url(kind, picture).path) }
 
@@ -92,7 +94,7 @@ nonisolated struct LibraryList: Codable {
         guard loaded.format == 1 else { throw CocoaError(.coderInvalidValue) }
         var ids = Set<String>()
         return loaded.pictures.compactMap(\.value).filter { picture in
-            picture.id.wholeMatch(of: /p-[0-9a-f]{16}/) != nil && picture.version?.wholeMatch(of: /[0-9a-f]{10}/) != nil && picture.file == nil
+            picture.id.wholeMatch(of: /p-[0-9a-f]{16}/) != nil && picture.version.wholeMatch(of: /[0-9a-f]{10}/) != nil
                 && ids.insert(picture.id).inserted
         }
     }
@@ -114,8 +116,13 @@ final class PictureLibrary {
         var recent: [String] = []
     }
 
-    static let shared = PictureLibrary(base: configuredBase, files: .standard)
-    /// Up to this many pictures from the server are all kept on the device.
+    static let shared: PictureLibrary = {
+        #if DEBUG
+        if LaunchOption.uiTesting.isSet { SampleLibrary.make(in: .standard) }
+        #endif
+        return PictureLibrary(base: configuredBase, files: .standard)
+    }()
+    /// Up to this many pictures are all kept on the device.
     static let keepAll = 150
 
     private static var configuredBase: URL? {
@@ -127,7 +134,7 @@ final class PictureLibrary {
 
     /// Changes with the list of pictures.
     private(set) var revision = 0
-    /// Ids of the pictures from the server whose large version is on the device.
+    /// Ids of the pictures whose large version is on the device.
     private(set) var stored: Set<String> = []
     var isUsed: Bool { client != nil }
 
@@ -140,17 +147,16 @@ final class PictureLibrary {
     init(base: URL?, files: LibraryFiles, client: LibraryClient? = nil) {
         self.files = files
         self.client = client ?? base.map { LibraryClient(base: $0) }
-        guard self.client != nil else { return }
         Catalog.offer(files.readList())
         findStored()
     }
 
-    private var pictures: [CatalogPicture] { Catalog.shared.all.filter(\.isFromLibrary) }
+    private var pictures: [CatalogPicture] { Catalog.shared.all }
 
     private func findStored() { stored = Set(pictures.filter { files.has(.pictures, $0) }.map(\.id)) }
 
     /// Whether a picture can be played now, without the server.
-    func isStored(_ id: String) -> Bool { Catalog.shared.picture(id)?.isFromLibrary != true || stored.contains(id) }
+    func isStored(_ id: String) -> Bool { stored.contains(id) }
 
     /// Looks for new pictures at most once an hour, then loads and removes files as needed.
     func update(_ needs: Needs) async {
@@ -226,7 +232,7 @@ final class PictureLibrary {
     /// True when stored, false when the server lacks it, nil when going on makes no sense.
     private nonisolated static func fetch(_ client: LibraryClient, _ files: LibraryFiles, _ kind: LibraryFiles.Kind, _ picture: CatalogPicture) async -> Bool? {
         do {
-            guard let data = try await client.file("\(kind.rawValue)/\(picture.id).jpg", version: picture.version ?? "") else { return false }
+            guard let data = try await client.file("\(kind.rawValue)/\(picture.id).jpg", version: picture.version) else { return false }
             // Not a picture, such as the error page of something in between.
             guard data.starts(with: [0xFF, 0xD8]), PictureFiles.decode(data: data, maxPixels: 16) != nil else { return false }
             try files.write(data, kind, picture)
@@ -236,7 +242,7 @@ final class PictureLibrary {
 
     /// Loads one file the player is waiting for. Returns whether it is on the device now.
     func ensure(_ id: String, _ kind: LibraryFiles.Kind = .pictures) async -> Bool {
-        guard let picture = Catalog.shared.picture(id), picture.isFromLibrary else { return false }
+        guard let picture = Catalog.shared.picture(id) else { return false }
         if files.has(kind, picture) { return true }
         guard let client, picture.gone != true, (try? files.prepare()) != nil,
               await Self.fetch(client, files, kind, picture) == true else { return false }
