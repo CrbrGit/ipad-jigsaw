@@ -235,7 +235,7 @@ final class PictureLibrary {
     }
 
     /// Loads one file the player is waiting for. Returns whether it is on the device now.
-    func ensure(_ kind: LibraryFiles.Kind = .pictures, _ id: String) async -> Bool {
+    func ensure(_ id: String, _ kind: LibraryFiles.Kind = .pictures) async -> Bool {
         guard let picture = Catalog.shared.picture(id), picture.isFromLibrary else { return false }
         if files.has(kind, picture) { return true }
         guard let client, picture.gone != true, (try? files.prepare()) != nil,

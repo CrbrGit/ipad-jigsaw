@@ -38,47 +38,71 @@ struct FinishSummary {
 struct FinishOverlay: View {
     let summary: FinishSummary
     let picture: CGImage
+    /// Told the height this message covers at the bottom.
+    let makeRoom: (CGFloat) -> Void
     let done: () -> Void
     @AccessibilityFocusState private var titleFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text(verbatim: summary.celebration.symbol).font(.system(size: 76))
-                .scaleEffect(arrived || reduceMotion ? 1 : 0.1)
-                .rotationEffect(.degrees(arrived || reduceMotion ? 0 : -40))
-                .animation(.bouncy(duration: 0.9, extraBounce: 0.25).delay(0.25), value: arrived)
-                .padding(.vertical, -8)
-                .accessibilityHidden(true)
-            Text(summary.message).font(.system(.largeTitle, design: .rounded, weight: .heavy)).multilineTextAlignment(.center)
-                .accessibilityFocused($titleFocused)
-                .accessibilityIdentifier("finish-message")
-            Text(summary.detail).font(.title3).multilineTextAlignment(.center)
-            if summary.isBest {
-                Label("New personal best!", systemImage: "star.fill").font(.headline).foregroundStyle(.yellow)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 26) { symbol; praise; figures; buttons }
+            VStack(spacing: 14) {
+                HStack(spacing: 20) { symbol; praise }
+                HStack(spacing: 26) { figures; buttons }
             }
-            HStack(spacing: 28) {
-                figure(Text(TimeText.clock(summary.seconds)), "Time")
-                figure(Text(summary.pieces, format: .number), "Pieces")
-                figure(Text(summary.hints, format: .number), "Hints")
-            }
-            HStack(spacing: 12) {
-                SharePictureButton(id: summary.pictureID, picture: picture).buttonStyle(.glass)
-                Button("Done", action: done).buttonStyle(.glassProminent).accessibilityIdentifier("done")
-            }
-            .controlSize(.large)
         }
-        .padding(28)
-        .frame(maxWidth: 520)
-        .glassEffect(.regular, in: .rect(cornerRadius: 32))
-        .padding(24)
+        .padding(.horizontal, 26).padding(.vertical, 16)
+        .glassEffect(.regular, in: .rect(cornerRadius: 30))
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { makeRoom($0 + 24) }
+        .padding(.horizontal, 14).padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .onAppear {
             titleFocused = true
             arrived = true
         }
+    }
+
+    private var symbol: some View {
+        Text(verbatim: summary.celebration.symbol).font(.system(size: 54))
+            .scaleEffect(arrived || reduceMotion ? 1 : 0.1)
+            .rotationEffect(.degrees(arrived || reduceMotion ? 0 : -40))
+            .animation(.bouncy(duration: 0.9, extraBounce: 0.25).delay(0.25), value: arrived)
+            .accessibilityHidden(true)
+    }
+
+    private var praise: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(summary.message).font(.system(.title, design: .rounded, weight: .heavy))
+                .accessibilityFocused($titleFocused)
+                .accessibilityIdentifier("finish-message")
+            Text(summary.detail).font(.body)
+            if summary.isBest {
+                Label("New personal best!", systemImage: "star.fill").font(.headline).foregroundStyle(.yellow)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(idealWidth: 340, maxWidth: 380, alignment: .leading)
+    }
+
+    private var figures: some View {
+        HStack(spacing: 20) {
+            figure(Text(TimeText.clock(summary.seconds)), "Time")
+            figure(Text(summary.pieces, format: .number), "Pieces")
+            figure(Text(summary.hints, format: .number), "Hints")
+        }
+        .fixedSize()
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 12) {
+            SharePictureButton(id: summary.pictureID, picture: picture).buttonStyle(.glass)
+            Button("Done", action: done).buttonStyle(.glassProminent).accessibilityIdentifier("done")
+        }
+        .controlSize(.large)
+        .fixedSize()
     }
 
     private func figure(_ value: Text, _ label: LocalizedStringResource) -> some View {

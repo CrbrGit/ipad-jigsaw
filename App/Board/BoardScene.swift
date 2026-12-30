@@ -136,8 +136,23 @@ final class BoardScene: SKScene {
         trayContent.position.y = strip.maxY - Self.trayHeight / 2
         layoutTray(animated: false)
 
-        fittedZoom = max(0.05, min(free.width / model.grid.width, free.height / model.grid.height))
+        findFittedZoom()
         if userMovedCamera { setZoom(zoom, keeping: CGPoint(x: free.midX, y: free.midY)) } else { fitCamera(animated: false) }
+    }
+
+    private func findFittedZoom() {
+        fittedZoom = max(0.05, min(free.width / model.grid.width, free.height / model.grid.height))
+    }
+
+    private var messageHeight: CGFloat = 0
+    private var showEnded: (() -> Void)?
+
+    /// At the end: moves the whole picture into the space above the message.
+    func makeRoom(forMessage height: CGFloat) {
+        guard model.isFinished, height != messageHeight else { return }
+        messageHeight = height
+        findFittedZoom()
+        fitCamera(animated: true)
     }
 
     /// Height of the row above the tray, with its distance to the tray.
@@ -145,8 +160,13 @@ final class BoardScene: SKScene {
 
     /// What the controls leave for the picture, in view points.
     private var free: CGRect {
-        CGRect(x: insets.left, y: insets.top, width: max(1, size.width - insets.left - insets.right),
-               height: max(1, size.height - insets.top - trayStripHeight - Self.trayButtonsHeight))
+        if model.isFinished {
+            // At the end the picture has the whole screen, less what the message needs.
+            let bottom = max(14, insets.bottom)
+            return CGRect(x: 14, y: 26, width: max(1, size.width - 28), height: max(1, size.height - 26 - bottom - messageHeight))
+        }
+        return CGRect(x: insets.left, y: insets.top, width: max(1, size.width - insets.left - insets.right),
+                      height: max(1, size.height - insets.top - trayStripHeight - Self.trayButtonsHeight))
     }
 
     /// Camera position that shows the picture's top left corner at a view point.
@@ -384,6 +404,7 @@ final class BoardScene: SKScene {
     // MARK: Touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if model.isFinished { endShow() }
         guard dragTouch == nil, !model.isFinished, let touch = touches.first, let view else { return }
         dragTouch = touch
         trayVelocity = 0
@@ -653,6 +674,7 @@ final class BoardScene: SKScene {
                 groupNodes.removeAll()
             }]))
         }
+        findFittedZoom()
         fitCamera(animated: true)
         trayBackground.run(.fadeOut(withDuration: 0.4))
         trayContent.run(.fadeOut(withDuration: 0.4))
@@ -668,6 +690,14 @@ final class BoardScene: SKScene {
             }
             cameraNode.addChild(model.celebration.make(size: size))
         }
-        run(.sequence([.wait(forDuration: model.reduceMotion ? 0.8 : 2.0), .run(completion)]))
+        // The finished puzzle and the show are alone on the screen for a while, unless a tap goes on.
+        run(.sequence([.wait(forDuration: 0.8), .run { [weak self] in self?.showEnded = completion }]))
+        run(.sequence([.wait(forDuration: model.reduceMotion ? 1.2 : 5.0), .run { [weak self] in self?.endShow() }]))
+    }
+
+    private func endShow() {
+        let ended = showEnded
+        showEnded = nil
+        ended?()
     }
 }

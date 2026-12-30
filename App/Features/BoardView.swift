@@ -80,7 +80,7 @@ struct BoardView: View {
                     if showsReference, !model.isFinished { ReferencePicture(image: model.assets.picture, sides: sides) { showsReference = false } }
                 }
                 if let result {
-                    FinishOverlay(summary: result, picture: model.assets.picture) { dismiss() }
+                    FinishOverlay(summary: result, picture: model.assets.picture, makeRoom: { model.scene.makeRoom(forMessage: $0) }) { dismiss() }
                 }
             }
             .onChange(of: BoardInsets(safe: proxy.safeAreaInsets, sides: sides), initial: true) { _, new in

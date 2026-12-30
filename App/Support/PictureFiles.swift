@@ -77,7 +77,7 @@ final class Thumbnails {
         if let hit = cachedSmall(id, pixels: pixels) { return hit }
         let load = { await Task.detached(priority: .userInitiated) { PictureFiles.loadSmall(id, maxPixels: pixels) }.value }
         var image = await load()
-        if image == nil, await PictureLibrary.shared.ensure(.thumbs, id) { image = await load() }
+        if image == nil, await PictureLibrary.shared.ensure(id, .thumbs) { image = await load() }
         // Something smaller than wished is not remembered, since the large version may arrive.
         if let image, max(image.width, image.height) * 5 >= min(pixels, 700) * 4, pixels <= 700 || image.width > 700 {
             cache.setObject(image, forKey: "small \(id)@\(pixels)" as NSString)

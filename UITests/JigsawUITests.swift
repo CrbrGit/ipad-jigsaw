@@ -109,9 +109,12 @@ final class JigsawUITests: XCTestCase {
                     waitForExpectations(timeout: 10)
                 }
             }
+            // First the finished puzzle and the show alone, then the message.
+            sleep(2)
+            keep("show-\(show)")
             XCTAssert(app.buttons["done"].waitForExistence(timeout: 20))
             sleep(1)
-            keep("show-\(show)")
+            keep("message-\(show)")
             app.buttons["done"].tap()
             app.terminate()
         }
