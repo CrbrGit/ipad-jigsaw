@@ -41,6 +41,22 @@
         }
       }
     },
+    "%lld pieces without a single hint. Impressive!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pieces without a single hint. Impressive!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pièces sans un seul indice. Impressionnant !"
+          }
+        }
+      }
+    },
     "1,000 pieces placed": {
       "localizations": {
         "en": {
@@ -185,6 +201,22 @@
         }
       }
     },
+    "All %lld pieces! That takes real patience.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %lld pieces! That takes real patience."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les %lld pièces ! Il en faut, de la patience."
+          }
+        }
+      }
+    },
     "Animals": {
       "localizations": {
         "en": {
@@ -245,6 +277,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Magnifique travail !"
+          }
+        }
+      }
+    },
+    "Bravo!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bravo!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bravo !"
           }
         }
       }
@@ -853,6 +901,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lin"
+          }
+        }
+      }
+    },
+    "Magnificent!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magnificent!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magnifique !"
           }
         }
       }
@@ -1625,6 +1689,22 @@
         }
       }
     },
+    "Simply wonderful!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simply wonderful!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout simplement merveilleux !"
+          }
+        }
+      }
+    },
     "Slate": {
       "localizations": {
         "en": {
@@ -1929,6 +2009,22 @@
         }
       }
     },
+    "You did it!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You did it!"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez réussi !"
+          }
+        }
+      }
+    },
     "You have a sharp eye!": {
       "localizations": {
         "en": {
@@ -1941,6 +2037,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous avez l'œil !"
+          }
+        }
+      }
+    },
+    "You put all %lld pieces in their place.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You put all %lld pieces in their place."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez remis les %lld pièces à leur place."
           }
         }
       }

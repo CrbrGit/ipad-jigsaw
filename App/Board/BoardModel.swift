@@ -18,6 +18,7 @@ final class BoardModel {
     var table: TableStyle { didSet { scene.updateTable() } }
     var reduceMotion = false
     private(set) var isFinished = false
+    @ObservationIgnored private(set) lazy var celebration = Celebration.next()
     /// Tray buttons, in view coordinates, so pieces can be dropped onto them.
     @ObservationIgnored var trayButtonFrames: [Int: CGRect] = [:]
     /// Set while a single piece that could go into a tray is being dragged.

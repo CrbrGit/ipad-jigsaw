@@ -117,7 +117,7 @@ struct BoardView: View {
     private func finish(_ game: Game) {
         var isBest = false
         do { isBest = try Store(context: context).finish(game) } catch { saveFailed = true }
-        withAnimation(.easeOut(duration: 0.4)) { result = FinishSummary(game: game, isBest: isBest) }
+        withAnimation(.easeOut(duration: 0.4)) { result = FinishSummary(game: game, isBest: isBest, celebration: model.celebration) }
     }
 
     /// Whether the picture gets larger with the upper controls in columns beside it instead of in a row above.

@@ -673,7 +673,7 @@ final class BoardScene: SKScene {
                 let wave = Double(node.home.x - node.home.y) / (model.grid.width + model.grid.height)
                 node.run(.sequence([.wait(forDuration: 0.2 + wave * 0.7), .run { node.flash() }]))
             }
-            cameraNode.addChild(Confetti.make(width: size.width, top: size.height / 2))
+            cameraNode.addChild(model.celebration.make(size: size))
         }
         run(.sequence([.wait(forDuration: model.reduceMotion ? 0.8 : 2.0), .run(completion)]))
     }
