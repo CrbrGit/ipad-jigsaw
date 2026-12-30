@@ -140,6 +140,8 @@ private struct DailyBanner: View {
                     }
                 }
                 .clipShape(.rect(cornerRadius: 24))
+                // Clipping alone leaves the hidden part of the picture touchable, over what comes below.
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .hoverEffect(.lift)

@@ -25,6 +25,7 @@ final class JigsawUITests: XCTestCase {
 
     private func openDaily(_ app: XCUIApplication, size: Int? = nil) {
         XCTAssert(app.buttons["daily"].waitForExistence(timeout: 20))
+        XCTAssertLessThan(app.buttons["daily"].frame.height, 270, "the banner must not cover what comes below")
         app.buttons["daily"].tap()
         let start = app.buttons["start"]
         XCTAssert(start.waitForExistence(timeout: 10))
