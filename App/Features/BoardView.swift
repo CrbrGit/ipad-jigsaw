@@ -44,12 +44,14 @@ struct BoardView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SettingKey.showTimer) private var showsTimer = true
     @AppStorage(SettingKey.table) private var table = TableStyle.slate
+    @AppStorage(SettingKey.sounds) private var sounds = true
     @State private var showsReference = false
     @State private var result: FinishSummary?
     @State private var saveFailed = false
 
     var body: some View {
         GeometryReader { proxy in
+            let sides = controlsFitBeside(proxy.size)
             ZStack {
                 SpriteView(scene: model.scene, preferredFramesPerSecond: 120, options: [.ignoresSiblingOrder, .shouldCullNonVisibleNodes])
                     .ignoresSafeArea()
@@ -59,21 +61,28 @@ struct BoardView: View {
                     .accessibilityIdentifier("table")
                 if result == nil {
                     VStack(spacing: 0) {
-                        topBar
+                        topBar(sides: sides)
                         Spacer(minLength: 0)
                         trayBar.padding(.bottom, BoardScene.trayHeight + 8)
+                    }
+                    .overlay(alignment: .bottom) {
+                        if let note = trayNote {
+                            Text(note).font(.callout).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
+                                .padding(.horizontal, 24).frame(height: BoardScene.trayHeight).allowsHitTesting(false)
+                                .accessibilityIdentifier("tray-note")
+                        }
                     }
                     .opacity(model.isFinished ? 0 : 1)
                     .allowsHitTesting(!model.isFinished)
                     .animation(.easeOut(duration: 0.3), value: model.isFinished)
-                    if showsReference, !model.isFinished { ReferencePicture(image: model.assets.picture) { showsReference = false } }
+                    if showsReference, !model.isFinished { ReferencePicture(image: model.assets.picture, sides: sides) { showsReference = false } }
                 }
                 if let result {
                     FinishOverlay(summary: result, picture: model.assets.picture) { dismiss() }
                 }
             }
-            .onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in
-                model.scene.insets = UIEdgeInsets(top: insets.top + 68, left: 0, bottom: insets.bottom, right: 0)
+            .onChange(of: BoardInsets(safe: proxy.safeAreaInsets, sides: sides), initial: true) { _, new in
+                model.scene.insets = new.edges
             }
         }
         .persistentSystemOverlays(.hidden)
@@ -111,32 +120,56 @@ struct BoardView: View {
         withAnimation(.easeOut(duration: 0.4)) { result = FinishSummary(game: game, isBest: isBest) }
     }
 
-    private var topBar: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                Button("Back to Puzzles", systemImage: "chevron.left") {
-                    save(model.game)
-                    dismiss()
+    /// Whether the picture gets larger with the upper controls in columns beside it instead of in a row above.
+    private func controlsFitBeside(_ size: CGSize) -> Bool {
+        func scale(_ edges: UIEdgeInsets) -> CGFloat {
+            min((size.width - edges.left - edges.right) / model.grid.width,
+                (size.height - edges.top - BoardScene.trayHeight - BoardScene.trayButtonsHeight) / model.grid.height)
+        }
+        return scale(BoardInsets(safe: EdgeInsets(), sides: true).edges) > scale(BoardInsets(safe: EdgeInsets(), sides: false).edges)
+    }
+
+    /// Explains a tray that shows nothing.
+    private var trayNote: LocalizedStringKey? {
+        if model.trayCounts[model.selectedTray] == 0 {
+            return model.selectedTray == 0 ? "No pieces left here."
+                : "Drag pieces onto the “Tray \(model.selectedTray)” button to sort them, for example all the sky."
+        }
+        return model.edgesOnly && model.visibleTray.isEmpty ? "No edge pieces left here." : nil
+    }
+
+    private func topBar(sides: Bool) -> some View {
+        let group = sides ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return GlassEffectContainer(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                group {
+                    Button("Back to Puzzles", systemImage: "chevron.left") {
+                        save(model.game)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("close-board")
+                    if showsTimer { ClockLabel(model: model, small: sides) }
                 }
-                .accessibilityIdentifier("close-board")
-                if showsTimer { ClockLabel(model: model) }
                 Spacer()
-                Menu("Hint", systemImage: "lightbulb") {
-                    Button("Show Where a Piece Goes", systemImage: "scope") { model.showHint() }
-                    Button("Place a Piece for Me", systemImage: "wand.and.stars") { model.placeOnePiece() }
+                group {
+                    Menu("Hint", systemImage: "lightbulb") {
+                        Button("Show Where a Piece Goes", systemImage: "scope") { model.showHint() }
+                        Button("Place a Piece for Me", systemImage: "wand.and.stars") { model.placeOnePiece() }
+                    }
+                    .accessibilityIdentifier("hint")
+                    Button("Show Picture", systemImage: "photo") { withAnimation { showsReference.toggle() } }
+                        .accessibilityAddTraits(showsReference ? .isSelected : [])
+                    Menu("Table Options", systemImage: "slider.horizontal.3") {
+                        Toggle("Faint Picture on the Table", systemImage: "square.on.square.dashed", isOn: $model.showsGhost)
+                        Toggle("Sounds", systemImage: "speaker.wave.2", isOn: $sounds)
+                        Toggle("Show Timer", systemImage: "clock", isOn: $showsTimer)
+                        Picker(selection: $table) {
+                            ForEach(TableStyle.allCases) { Text($0.title).tag($0) }
+                        } label: { Label("Table", systemImage: "paintbrush") }
+                        .pickerStyle(.menu)
+                    }
+                    Button("Fit to Screen", systemImage: "arrow.up.left.and.arrow.down.right") { model.scene.fitCamera(animated: true) }
                 }
-                .accessibilityIdentifier("hint")
-                Button("Show Picture", systemImage: "photo") { withAnimation { showsReference.toggle() } }
-                    .accessibilityAddTraits(showsReference ? .isSelected : [])
-                Menu("Table Options", systemImage: "slider.horizontal.3") {
-                    Toggle("Faint Picture on the Table", systemImage: "square.on.square.dashed", isOn: $model.showsGhost)
-                    Toggle("Show Timer", systemImage: "clock", isOn: $showsTimer)
-                    Picker(selection: $table) {
-                        ForEach(TableStyle.allCases) { Text($0.title).tag($0) }
-                    } label: { Label("Table", systemImage: "paintbrush") }
-                    .pickerStyle(.menu)
-                }
-                Button("Fit to Screen", systemImage: "arrow.up.left.and.arrow.down.right") { model.scene.fitCamera(animated: true) }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.glass)
@@ -147,26 +180,41 @@ struct BoardView: View {
     }
 
     private var trayBar: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                ForEach(model.trayCounts.indices, id: \.self, content: trayButton)
-                Spacer()
-                Toggle(isOn: $model.edgesOnly) { Label("Edges Only", systemImage: "square.dashed") }
-                    .toggleStyle(.button)
-                    .accessibilityIdentifier("edges")
-                Button("Shuffle Tray", systemImage: "shuffle") { model.shuffleTray() }.labelStyle(.iconOnly)
-            }
-            .buttonStyle(.glass)
+        ViewThatFits(in: .horizontal) {
+            trayBar(words: true)
+            trayBar(words: false)
         }
         .padding(.horizontal, 16)
     }
 
-    private func trayButton(_ index: Int) -> some View {
+    private func trayBar(words: Bool) -> some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(model.trayCounts.indices, id: \.self) { trayButton($0, words: words) }
+                Spacer()
+                Toggle(isOn: $model.edgesOnly) { Label("Edges Only", systemImage: "square.dashed") }
+                    .toggleStyle(.button)
+                    .accessibilityIdentifier("edges")
+                Button { model.shuffleTray() } label: {
+                    if words { Label("Shuffle", systemImage: "shuffle") } else { Image(systemName: "shuffle") }
+                }
+                .accessibilityLabel(Text("Shuffle Tray"))
+            }
+            .buttonStyle(.glass)
+            .lineLimit(1)
+        }
+    }
+
+    private func trayButton(_ index: Int, words: Bool) -> some View {
         let selected = model.selectedTray == index
         let count = model.trayCounts[index]
         return Button { model.selectedTray = index } label: {
             HStack(spacing: 6) {
-                Image(systemName: index == 0 ? "tray.full" : "\(index).circle")
+                if words {
+                    index == 0 ? Text("Pieces") : Text("Tray \(index)")
+                } else {
+                    Image(systemName: index == 0 ? "tray.full" : "\(index).circle")
+                }
                 Text(count, format: .number).monospacedDigit()
             }
             .fontWeight(selected ? .bold : .regular)
@@ -183,13 +231,25 @@ struct BoardView: View {
     }
 }
 
+/// Space the controls take at the edges of the board.
+private struct BoardInsets: Equatable {
+    var safe: EdgeInsets
+    var sides: Bool
+
+    var edges: UIEdgeInsets {
+        let side: CGFloat = sides ? 80 : 14
+        return UIEdgeInsets(top: safe.top + (sides ? 12 : 68), left: safe.leading + side, bottom: safe.bottom, right: safe.trailing + side)
+    }
+}
+
 /// A view of its own, so that a tick redraws only the clock and not the menus next to it.
 private struct ClockLabel: View {
     let model: BoardModel
+    let small: Bool
 
     var body: some View {
-        Text(TimeText.clock(model.elapsedSeconds)).monospacedDigit().font(.headline)
-            .padding(.horizontal, 16).frame(height: 44).glassEffect()
+        Text(TimeText.clock(model.elapsedSeconds)).monospacedDigit().font(small ? .footnote.bold() : .headline).lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, small ? 4 : 16).frame(width: small ? 52 : nil, height: 44).glassEffect()
             .accessibilityLabel(Text("Time played"))
             .accessibilityValue(Text(TimeText.clock(model.elapsedSeconds)))
     }
@@ -198,6 +258,7 @@ private struct ClockLabel: View {
 /// The finished picture in a small window that can be dragged and enlarged.
 private struct ReferencePicture: View {
     let image: CGImage
+    let sides: Bool
     let close: () -> Void
     @State private var offset = CGSize.zero
     @GestureState private var dragging = CGSize.zero
@@ -218,7 +279,7 @@ private struct ReferencePicture: View {
                 .updating($dragging) { value, state, _ in state = value.translation }
                 .onEnded { offset.width += $0.translation.width; offset.height += $0.translation.height })
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, 76).padding(.trailing, 16)
+            .padding(.top, sides ? 14 : 76).padding(.trailing, sides ? 84 : 16)
             .transition(.scale(scale: 0.5, anchor: .topTrailing).combined(with: .opacity))
     }
 }

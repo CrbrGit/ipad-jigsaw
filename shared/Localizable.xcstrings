@@ -537,6 +537,22 @@
         }
       }
     },
+    "Drag pieces onto the “Tray %lld” button to sort them, for example all the sky.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag pieces onto the “Tray %lld” button to sort them, for example all the sky."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites glisser des pièces sur le bouton « Plateau %lld » pour les trier, par exemple tout le ciel."
+          }
+        }
+      }
+    },
     "Drag to move, pinch to zoom.": {
       "localizations": {
         "en": {
@@ -1033,6 +1049,22 @@
         }
       }
     },
+    "No edge pieces left here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No edge pieces left here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a plus de pièces de bord ici."
+          }
+        }
+      }
+    },
     "No finished puzzles yet": {
       "localizations": {
         "en": {
@@ -1045,6 +1077,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun puzzle terminé pour l'instant"
+          }
+        }
+      }
+    },
+    "No pieces left here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pieces left here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a plus de pièces ici."
           }
         }
       }
@@ -1545,6 +1593,22 @@
         }
       }
     },
+    "Shuffle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shuffle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mélanger"
+          }
+        }
+      }
+    },
     "Shuffle Tray": {
       "localizations": {
         "en": {
@@ -1797,6 +1861,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Temps de jeu"
+          }
+        }
+      }
+    },
+    "Tray %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tray %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plateau %lld"
           }
         }
       }

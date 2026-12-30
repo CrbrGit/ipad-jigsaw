@@ -28,6 +28,8 @@ final class BoardModel {
     @ObservationIgnored var onFinish: (Game) -> Void = { _ in }
 
     init(game: Game, assets: BoardAssets, table: TableStyle) {
+        var game = game
+        for group in game.groups { game.keepInReach(group: group.id) }
         self.game = game
         elapsedSeconds = game.elapsedSeconds
         progress = game.progress
@@ -78,6 +80,7 @@ final class BoardModel {
 
     func drop(group id: Int) -> DropResult {
         let result = game.drop(group: id)
+        if !result.snapped { game.keepInReach(group: id) }
         afterMove(snapped: result.snapped)
         return result
     }

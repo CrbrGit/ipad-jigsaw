@@ -59,6 +59,10 @@ final class JigsawUITests: XCTestCase {
         XCTAssertEqual(count(app, tray: 0), total - 2)
         XCTAssertEqual(count(app, tray: 1), 1)
         keep("dragged")
+        app.buttons["tray-2"].tap()
+        XCTAssert(app.staticTexts["tray-note"].waitForExistence(timeout: 5))
+        keep("empty-tray")
+        app.buttons["tray-0"].tap()
 
         app.buttons["close-board"].tap()
         let resume = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'continue-'")).firstMatch

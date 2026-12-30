@@ -30,6 +30,18 @@ private func allPieces(_ g: Game) -> [Int] {
         #expect(game.groups.isEmpty)
     }
 
+    @Test func piecesFarAwayComeBackInReach() {
+        var game = makeGame(count: 100)
+        let far = game.takeFromTray(50, to: Point(game.grid.width * 9, -game.grid.height * 9))!
+        game.keepInReach(group: far)
+        let place = game.group(containing: 50)!.position(ofHome: game.grid.home(of: 50))
+        #expect(abs(place.x - 1.45 * game.grid.width) < 1e-6 && abs(place.y + 0.45 * game.grid.height) < 1e-6)
+        let near = game.takeFromTray(51, to: Point(10, 10))!
+        let before = game.group(containing: 51)
+        game.keepInReach(group: near)
+        #expect(game.group(containing: 51)?.offset == before?.offset)
+    }
+
     @Test func onlyConnectedPiecesLock() {
         var game = makeGame(count: 100)
         let columns = game.grid.columns, centre = 5 * columns + 5, edge = 5

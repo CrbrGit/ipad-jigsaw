@@ -136,16 +136,28 @@ final class BoardScene: SKScene {
         trayContent.position.y = strip.maxY - Self.trayHeight / 2
         layoutTray(animated: false)
 
-        let free = CGSize(width: size.width - 48, height: size.height - insets.top - trayStripHeight - 40)
         fittedZoom = max(0.05, min(free.width / model.grid.width, free.height / model.grid.height))
-        if userMovedCamera { clampCamera() } else { fitCamera(animated: false) }
+        if userMovedCamera { setZoom(zoom, keeping: CGPoint(x: free.midX, y: free.midY)) } else { fitCamera(animated: false) }
+    }
+
+    /// Height of the row of tray buttons, with its distance to the tray.
+    static let trayButtonsHeight: CGFloat = 58
+
+    /// What the controls leave for the picture, in view points.
+    private var free: CGRect {
+        CGRect(x: insets.left, y: insets.top, width: max(1, size.width - insets.left - insets.right),
+               height: max(1, size.height - insets.top - trayStripHeight - Self.trayButtonsHeight))
+    }
+
+    /// Camera position that shows the picture's top left corner at a view point.
+    private func cameraPosition(corner: CGPoint, zoom: CGFloat) -> CGPoint {
+        CGPoint(x: (size.width / 2 - corner.x) / zoom, y: (corner.y - size.height / 2) / zoom)
     }
 
     func fitCamera(animated: Bool) {
         userMovedCamera = false
-        // Centre the picture in the space between the top bar and the tray.
-        let shift = (trayStripHeight - insets.top) / 2 / fittedZoom
-        let centre = CGPoint(x: model.grid.width / 2, y: -model.grid.height / 2 - shift)
+        let corner = CGPoint(x: free.midX - model.grid.width * fittedZoom / 2, y: free.midY - model.grid.height * fittedZoom / 2)
+        let centre = cameraPosition(corner: corner, zoom: fittedZoom)
         if animated, !model.reduceMotion {
             let move = SKAction.group([.move(to: centre, duration: 0.35), .scale(to: 1 / fittedZoom, duration: 0.35)])
             move.timingMode = .easeInEaseOut
@@ -174,11 +186,18 @@ final class BoardScene: SKScene {
         clampCamera()
     }
 
-    /// Loose pieces may lie around the frame, so allow one picture size of table on every side.
+    /// The picture stays in view: entirely when it fits, otherwise it fills the space but for a little slack at its edges.
     private func clampCamera() {
-        let w = model.grid.width, h = model.grid.height
-        cameraNode.position.x = min(max(cameraNode.position.x, -w * 0.6), w * 1.6)
-        cameraNode.position.y = min(max(cameraNode.position.y, -h * 1.8), h * 0.6)
+        func limited(_ start: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+            let extra = length - (high - low)
+            guard extra > 0 else { return min(max(start, low), high - length) }
+            let slack = min((high - low) / 4, extra)
+            return min(max(start, high - length - slack), low + slack)
+        }
+        let corner = CGPoint(x: size.width / 2 - cameraNode.position.x * zoom, y: size.height / 2 + cameraNode.position.y * zoom)
+        cameraNode.position = cameraPosition(corner: CGPoint(
+            x: limited(corner.x, model.grid.width * zoom, free.minX, free.maxX),
+            y: limited(corner.y, model.grid.height * zoom, free.minY, free.maxY)), zoom: zoom)
     }
 
     // MARK: Groups

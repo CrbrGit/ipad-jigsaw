@@ -88,6 +88,7 @@ A piece's outline is top side, right side, bottom side reversed, left side rever
   1. If it holds, its pieces lock into the picture. Then every other group that now holds locks too, until none is left. Stop.
   2. Otherwise find the closest loose group with equal turns, offset within the snap distance, and at least one neighbouring piece. The dropped group takes that group's offset and absorbs it. If there is none, stop.
 - A piece placed by a hint locks in any case.
+- After a drop that connects nothing, the group is moved so that the mean position of its pieces lies between -0.45 and 1.45 times the picture's width and height. That area is always visible at the smallest zoom, half the fitted one.
 - The puzzle is complete when every piece is locked, or when one loose group holds them all.
 
 ## Daily picture

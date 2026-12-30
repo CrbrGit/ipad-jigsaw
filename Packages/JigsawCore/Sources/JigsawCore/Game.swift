@@ -215,6 +215,15 @@ public struct Game: Codable, Hashable, Sendable {
     @discardableResult
     public mutating func drop(group id: Int) -> DropResult { drop(group: id, anywhere: false) }
 
+    /// Pulls a group back when it lies further from the picture than the table shows zoomed out, so none gets lost.
+    public mutating func keepInReach(group id: Int) {
+        guard let i = groups.firstIndex(where: { $0.id == id }) else { return }
+        let places = groups[i].pieces.map { groups[i].position(ofHome: grid.home(of: $0)) }
+        let x = places.reduce(0) { $0 + $1.x } / Double(places.count), y = places.reduce(0) { $0 + $1.y } / Double(places.count)
+        groups[i].offset.x += min(max(x, -0.45 * grid.width), 1.45 * grid.width) - x
+        groups[i].offset.y += min(max(y, -0.45 * grid.height), 1.45 * grid.height) - y
+    }
+
     /// Whether a group lies in its final place and, unless `anywhere`, has something to hold on to.
     private func locks(_ group: PieceGroup, anywhere: Bool = false) -> Bool {
         group.quarterTurns == 0 && group.offset.length <= snapDistance
