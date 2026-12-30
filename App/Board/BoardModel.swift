@@ -23,8 +23,6 @@ final class BoardModel {
     @ObservationIgnored var onFinish: (Game) -> Void = { _ in }
 
     init(game: Game, assets: BoardAssets, table: TableStyle) {
-        var game = game
-        for group in game.groups { game.keepInReach(group: group.id) }
         self.game = game
         elapsedSeconds = game.elapsedSeconds
         progress = game.progress
@@ -73,9 +71,15 @@ final class BoardModel {
 
     func drop(group id: Int) -> DropResult {
         let result = game.drop(group: id)
-        if !result.snapped { game.keepInReach(group: id) }
+        arrangeTable()
         afterMove(snapped: result.snapped)
         return result
+    }
+
+    /// Loose pieces stay where the fitted view shows them.
+    func arrangeTable(held: Int? = nil) {
+        guard !game.isComplete else { return }
+        game.arrange(in: scene.tableArea, held: held)
     }
 
     /// `beforeVisible` is an index among the pieces currently shown in the tray.

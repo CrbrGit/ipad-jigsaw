@@ -9,6 +9,21 @@ public struct PieceGroup: Codable, Hashable, Sendable, Identifiable {
     public func position(ofHome home: Point) -> Point { home.rotated(quarterTurns: quarterTurns) + offset }
 }
 
+/// Part of the table in board units, y pointing down.
+public struct TableArea: Hashable, Sendable {
+    public let left, top, right, bottom: Double
+
+    public init(left: Double, top: Double, right: Double, bottom: Double) {
+        self.left = left
+        self.top = top
+        self.right = right
+        self.bottom = bottom
+    }
+
+    /// Rounding must not make a group at the very edge move again and again.
+    func contains(_ p: Point) -> Bool { p.x >= left - 1e-6 && p.x <= right + 1e-6 && p.y >= top - 1e-6 && p.y <= bottom + 1e-6 }
+}
+
 public struct TrayPiece: Codable, Hashable, Sendable {
     public let piece: Int
     public internal(set) var quarterTurns: Int
@@ -193,13 +208,45 @@ public struct Game: Codable, Hashable, Sendable {
     @discardableResult
     public mutating func drop(group id: Int) -> DropResult { drop(group: id, anywhere: false) }
 
-    /// Pulls a group back when it lies further from the picture than the table shows zoomed out, so none gets lost.
-    public mutating func keepInReach(group id: Int) {
-        guard let i = groups.firstIndex(where: { $0.id == id }) else { return }
-        let places = groups[i].pieces.map { groups[i].position(ofHome: grid.home(of: $0)) }
-        let x = places.reduce(0) { $0 + $1.x } / Double(places.count), y = places.reduce(0) { $0 + $1.y } / Double(places.count)
-        groups[i].offset.x += min(max(x, -0.45 * grid.width), 1.45 * grid.width) - x
-        groups[i].offset.y += min(max(y, -0.45 * grid.height), 1.45 * grid.height) - y
+    /// Keeps every loose group findable: its middle inside `area`, larger groups below smaller ones. Groups that had to
+    /// move do not end up exactly on others. The group `held` by a finger stays where it is.
+    public mutating func arrange(in area: TableArea, held: Int? = nil) {
+        let step = min(grid.cellWidth, grid.cellHeight) / 2
+        var taken: [Point] = [], outside: [(index: Int, middle: Point)] = []
+        for (i, group) in groups.enumerated() where group.id != held {
+            let middle = self.middle(of: group)
+            if area.contains(middle) { taken.append(middle) } else { outside.append((i, middle)) }
+        }
+        for (i, middle) in outside {
+            let nearest = Point(min(max(middle.x, area.left), area.right), min(max(middle.y, area.top), area.bottom))
+            let place = freePlace(around: nearest, step: step) { p in
+                area.contains(p) && taken.allSatisfy { ($0 - p).length >= step * 0.9 }
+            }
+            groups[i].offset = groups[i].offset + (place - middle)
+            taken.append(place)
+        }
+        // Sorting in Swift does not promise to keep the order of equals.
+        groups = groups.enumerated().sorted { a, b in
+            a.element.pieces.count == b.element.pieces.count ? a.offset < b.offset : a.element.pieces.count > b.element.pieces.count
+        }.map(\.element)
+    }
+
+    private func middle(of group: PieceGroup) -> Point {
+        let places = group.pieces.map { group.position(ofHome: grid.home(of: $0)) }
+        return Point(places.reduce(0) { $0 + $1.x } / Double(places.count), places.reduce(0) { $0 + $1.y } / Double(places.count))
+    }
+
+    /// The first free place in growing squares around `start`, or `start` itself on a very full table.
+    private func freePlace(around start: Point, step: Double, isFree: (Point) -> Bool) -> Point {
+        for ring in 0...12 {
+            for row in -ring...ring {
+                for column in -ring...ring where max(abs(row), abs(column)) == ring {
+                    let place = Point(start.x + Double(column) * step, start.y + Double(row) * step)
+                    if isFree(place) { return place }
+                }
+            }
+        }
+        return start
     }
 
     /// Whether a group lies in its final place and, unless `anywhere`, has something to hold on to.

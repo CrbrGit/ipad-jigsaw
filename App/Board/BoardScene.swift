@@ -138,6 +138,29 @@ final class BoardScene: SKScene {
 
         findFittedZoom()
         if userMovedCamera { setZoom(zoom, keeping: CGPoint(x: free.midX, y: free.midY)) } else { fitCamera(animated: false) }
+        arrangeTable()
+    }
+
+    /// The part of the table that the fitted view shows, clear of the tray and the buttons.
+    var tableArea: TableArea {
+        let free = self.free, zoom = max(0.05, min(free.width / model.grid.width, free.height / model.grid.height))
+        let x = free.width / zoom / 2, y = free.height / zoom / 2, centre = Point(model.grid.width / 2, model.grid.height / 2)
+        return TableArea(left: centre.x - x, top: centre.y - y, right: centre.x + x, bottom: centre.y + y)
+    }
+
+    /// The screen may have been turned: brings pieces back that are no longer in view.
+    private func arrangeTable() {
+        guard !model.isFinished else { return }
+        var held: Int?
+        if case .group(let id, _, _, _, _) = drag { held = id }
+        model.arrangeTable(held: held)
+        placeGroups()
+        if let held { groupNodes[held]?.zPosition = Layer.lifted }
+    }
+
+    private func placeGroups() {
+        for group in model.game.groups { groupNodes[group.id]?.position = Self.scenePoint(group.offset) }
+        restack()
     }
 
     private func findFittedZoom() {
@@ -305,11 +328,10 @@ final class BoardScene: SKScene {
             node.removeFromParent()
         }
         for piece in result.locked { lock(pieceNodes[piece], animated: true) }
-        if let id = result.group, let node = groupNodes[id], let group = model.game.group(id) {
-            node.position = Self.scenePoint(group.offset)
+        if let id = result.group, let node = groupNodes[id] {
             if result.joined { for case let piece as PieceNode in node.children { piece.flash() } }
         }
-        restack()
+        placeGroups()
         clearHint(for: result)
     }
 
@@ -345,6 +367,13 @@ final class BoardScene: SKScene {
             node.removeAction(forKey: "turn")
             finish()
             apply(result)
+        } else {
+            // Turning may have brought it out of view, and then it was moved.
+            if model.game.group(id)?.offset != after.offset {
+                node.removeAction(forKey: "turn")
+                finish()
+            }
+            restack()
         }
     }
 

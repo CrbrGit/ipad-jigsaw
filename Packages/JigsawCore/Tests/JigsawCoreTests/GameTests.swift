@@ -30,16 +30,50 @@ private func allPieces(_ g: Game) -> [Int] {
         #expect(game.groups.isEmpty)
     }
 
-    @Test func piecesFarAwayComeBackInReach() {
+    private func table(_ grid: PuzzleGrid) -> TableArea {
+        TableArea(left: -100, top: -10, right: grid.width + 100, bottom: grid.height + 10)
+    }
+
+    private func place(_ piece: Int, in game: Game) -> Point {
+        game.group(containing: piece)!.position(ofHome: game.grid.home(of: piece))
+    }
+
+    @Test func piecesOutOfViewComeBackAndOthersStay() {
         var game = makeGame(count: 100)
-        let far = game.takeFromTray(50, to: Point(game.grid.width * 9, -game.grid.height * 9))!
-        game.keepInReach(group: far)
-        let place = game.group(containing: 50)!.position(ofHome: game.grid.home(of: 50))
-        #expect(abs(place.x - 1.45 * game.grid.width) < 1e-6 && abs(place.y + 0.45 * game.grid.height) < 1e-6)
-        let near = game.takeFromTray(51, to: Point(10, 10))!
-        let before = game.group(containing: 51)
-        game.keepInReach(group: near)
-        #expect(game.group(containing: 51)?.offset == before?.offset)
+        let area = table(game.grid)
+        game.takeFromTray(50, to: Point(game.grid.width * 9, -game.grid.height * 9))
+        game.takeFromTray(51, to: Point(10, 10))
+        let held = game.takeFromTray(52, to: Point(-5000, 0))
+        let near = game.group(containing: 51), finger = game.group(containing: 52)
+        game.arrange(in: area, held: held)
+        #expect((place(50, in: game) - Point(area.right, area.top)).length < 1e-6)
+        #expect(game.group(containing: 51) == near && game.group(containing: 52) == finger)
+    }
+
+    @Test func piecesThatComeBackDoNotCoverEachOther() {
+        var game = makeGame(count: 100)
+        let grid = game.grid, area = table(grid)
+        for i in 0..<30 { game.takeFromTray(i + 10, to: Point(grid.width / 2, grid.height * (1.2 + Double(i) / 100))) }
+        game.arrange(in: area)
+        let places = (10..<40).map { place($0, in: game) }
+        for (i, p) in places.enumerated() {
+            #expect(area.contains(p))
+            for q in places[(i + 1)...] { #expect((p - q).length >= min(grid.cellWidth, grid.cellHeight) * 0.44) }
+        }
+        let before = game.groups
+        game.arrange(in: area)
+        #expect(game.groups == before, "nothing moves twice")
+    }
+
+    @Test func aLargerGroupGoesBelowSmallerOnes() {
+        var game = makeGame(count: 100)
+        let at = Point(300, 300)
+        let small = game.takeFromTray(70, to: at)!
+        game.takeFromTray(44, to: at)
+        let large = game.takeFromTray(45, to: at + Point(game.grid.cellWidth, 0))!
+        #expect(game.drop(group: large).joined)
+        game.arrange(in: table(game.grid))
+        #expect(game.groups.map(\.id) == [large, small])
     }
 
     @Test func onlyConnectedPiecesLock() {
