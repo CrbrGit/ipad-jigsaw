@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Finds and decodes pictures, whether bundled or imported. Imported ones have ids starting with "my-".
+/// Finds and decodes pictures, whether bundled, from the server or imported. Imported ones have ids starting with "my-".
 nonisolated enum PictureFiles {
     static let maxPixels = 3000
 
@@ -13,7 +13,8 @@ nonisolated enum PictureFiles {
 
     static func url(for id: String) -> URL? {
         if isImported(id) { return importedFolder.appending(path: "\(id).heic") }
-        guard let file = Catalog.shared.picture(id)?.file else { return nil }
+        guard let picture = Catalog.shared.picture(id) else { return nil }
+        guard let file = picture.file else { return LibraryFiles.standard.url(.pictures, picture) }
         return Bundle.main.resourceURL?.appending(path: "pictures/\(file)")
     }
 
@@ -30,6 +31,16 @@ nonisolated enum PictureFiles {
     static func load(_ id: String, maxPixels: Int = maxPixels) -> CGImage? {
         guard let url = url(for: id), let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return decode(source, maxPixels: maxPixels)
+    }
+
+    /// For lists. Uses the small file of a picture from the server where that is enough, or all there is.
+    static func loadSmall(_ id: String, maxPixels: Int) -> CGImage? {
+        guard let picture = Catalog.shared.picture(id), picture.isFromLibrary else { return load(id, maxPixels: maxPixels) }
+        let small = LibraryFiles.standard.url(.thumbs, picture), large = LibraryFiles.standard.url(.pictures, picture)
+        for url in maxPixels > 700 ? [large, small] : [small, large] {
+            if let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = decode(source, maxPixels: maxPixels) { return image }
+        }
+        return nil
     }
 
     static func decode(data: Data, maxPixels: Int = maxPixels) -> CGImage? {
@@ -60,6 +71,21 @@ nonisolated enum PictureFiles {
 final class Thumbnails {
     static let shared = Thumbnails()
     private let cache = NSCache<NSString, CGImage>()
+
+    /// Like `image`, but for lists: may be a smaller version, and one missing on the device is fetched.
+    func small(_ id: String, pixels: Int) async -> CGImage? {
+        if let hit = cachedSmall(id, pixels: pixels) { return hit }
+        let load = { await Task.detached(priority: .userInitiated) { PictureFiles.loadSmall(id, maxPixels: pixels) }.value }
+        var image = await load()
+        if image == nil, await PictureLibrary.shared.ensure(.thumbs, id) { image = await load() }
+        // Something smaller than wished is not remembered, since the large version may arrive.
+        if let image, max(image.width, image.height) * 5 >= min(pixels, 700) * 4, pixels <= 700 || image.width > 700 {
+            cache.setObject(image, forKey: "small \(id)@\(pixels)" as NSString)
+        }
+        return image
+    }
+
+    func cachedSmall(_ id: String, pixels: Int) -> CGImage? { cache.object(forKey: "small \(id)@\(pixels)" as NSString) }
 
     func cached(_ id: String, pixels: Int) -> CGImage? { cache.object(forKey: "\(id)@\(pixels)" as NSString) }
 

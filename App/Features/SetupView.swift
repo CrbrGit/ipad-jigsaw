@@ -15,6 +15,7 @@ struct SetupView: View {
     @AppStorage(SettingKey.cutStyle) private var style = CutStyle.classic
     @AppStorage(SettingKey.rotates) private var rotates = false
     @State private var image: CGImage?
+    @State private var unavailable = false
     @State private var seed = UInt32.random(in: .min ... .max)
     @State private var confirmsRestart = false
 
@@ -46,6 +47,16 @@ struct SetupView: View {
                             Text("Rotated pieces")
                             Text("Pieces start turned. Tap one to turn it.")
                         }
+                        if let credited = Catalog.shared.picture(picture.id), credited.author ?? credited.license ?? credited.source != nil {
+                            DisclosureGroup("About this picture") {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text([credited.author, credited.license].compactMap(\.self).joined(separator: " · "))
+                                    if let source = credited.source { Text(source).textSelection(.enabled) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("about")
+                        }
                     }
                 }
                 .padding(24)
@@ -64,6 +75,8 @@ struct SetupView: View {
         .task {
             if picture.daily { seed = Daily.seed(day: Today().dayNumber) }
             image = await Thumbnails.shared.image(picture.id, pixels: 1600)
+            if image == nil, await PictureLibrary.shared.ensure(picture.id) { image = await Thumbnails.shared.image(picture.id, pixels: 1600) }
+            if image == nil { unavailable = true } else { RecentPictures.add(picture.id) }
         }
     }
 
@@ -73,14 +86,22 @@ struct SetupView: View {
                 Image(decorative: image, scale: 1).resizable()
                 CutPreview(cut: Cut(grid: grid(for: image), style: style, seed: seed))
             } else {
-                Color.secondary.opacity(0.15)
+                Thumbnail(id: picture.id)
+                if unavailable {
+                    Text("This picture is not on this iPad yet. Try again later, or choose another one.")
+                        .font(.headline).multilineTextAlignment(.center)
+                        .padding(16).background(.regularMaterial, in: .rect(cornerRadius: 14)).padding(16)
+                        .accessibilityIdentifier("unavailable")
+                } else {
+                    ProgressView().controlSize(.large)
+                }
             }
         }
         .aspectRatio(aspect, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 10))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
         .frame(maxHeight: 240)
-        .accessibilityHidden(true)
+        .accessibilityHidden(!unavailable)
     }
 
     private var sizePicker: some View {

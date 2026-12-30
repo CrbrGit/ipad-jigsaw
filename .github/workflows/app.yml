@@ -56,6 +56,8 @@ jobs:
         run: scripts/watch_connections.sh scripts/build.sh test "$DEVICE" "$ONLY"
       - name: Unsigned ipa
         if: inputs.ipa
+        env:
+          LIBRARY_URL: ${{ secrets.LIBRARY_URL }}
         run: scripts/build.sh ipa
       - name: Collect screenshots
         if: ${{ !cancelled() && inputs.tests }}

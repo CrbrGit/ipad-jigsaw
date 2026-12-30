@@ -233,4 +233,27 @@ private func allPieces(_ g: Game) -> [Int] {
         let none = DailyChoice.next(after: nil, day: 1, pictures: [], finished: [], seed: 1)
         #expect(none == nil)
     }
+
+    @Test func comingDaysStayPlannedAndPreferWhatIsStored() throws {
+        let ids = (0..<100).map { "p\($0)" }
+        func plan(_ last: DailyChoice?, _ day: Int, _ pictures: [String], finished: Set<String> = [], stored: Set<String> = []) throws -> DailyChoice {
+            try #require(DailyChoice.plan(after: last, day: day, pictures: pictures, finished: finished, stored: stored, length: 20, seed: .random(in: .min ... .max)))
+        }
+        let first = try plan(nil, 1, ids)
+        #expect(Set(first.queue).count == 20 && !first.queue.contains(first.picture))
+        #expect(try plan(first, 1, ids) == first, "looking again changes nothing")
+        let second = try plan(first, 2, ids)
+        #expect(second.picture == first.queue[0] && Array(second.queue.prefix(19)) == Array(first.queue.dropFirst()))
+        #expect(try plan(first, 2, ids, stored: [first.queue[4]]).picture == first.queue[4])
+        let more = try plan(second, 2, ids + ["new1", "new2"])
+        #expect(more.picture == second.picture && Set(more.queue.prefix(2)) == ["new1", "new2"])
+        #expect(Array(more.queue.dropFirst(2)) == Array(second.queue.prefix(18)))
+        let played = try plan(more, 2, ids, finished: [more.queue[5]])
+        #expect(!played.queue.contains(more.queue[5]) && !played.queue.contains("new1") && played.queue.count == 20)
+        // What an earlier version stored can still be read.
+        var old = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(first)) as? [String: Any])
+        old["queue"] = nil
+        let read = try JSONDecoder().decode(DailyChoice.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(read.picture == first.picture && read.queue.isEmpty)
+    }
 }

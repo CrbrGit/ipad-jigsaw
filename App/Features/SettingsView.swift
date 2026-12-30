@@ -5,6 +5,14 @@ struct SettingsView: View {
     @AppStorage(SettingKey.showTimer) private var showsTimer = true
     @AppStorage(SettingKey.table) private var table = TableStyle.slate
 
+    private let library = PictureLibrary.shared
+
+    private var pictureStatus: LocalizedStringResource {
+        _ = library.revision
+        let all = Catalog.shared.pictures, here = all.filter { library.isStored($0.id) }.count
+        return here == all.count ? "All \(all.count) pictures are on this iPad." : "\(here) of \(all.count) pictures are on this iPad, the others load when you open them."
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -15,36 +23,23 @@ struct SettingsView: View {
                         ForEach(TableStyle.allCases) { Text($0.title).tag($0) }
                     }
                 }
+                if library.isUsed {
+                    Section("Pictures") { Text(pictureStatus) }
+                }
                 Section {
-                    NavigationLink("Picture Credits") { CreditsView() }
+                    Text("Author, source and licence of a picture are shown before its puzzle starts, under “About this picture”.")
+                    Text("NASA pictures are used under NASA's media guidelines. NASA does not endorse this app.")
+                } header: {
+                    Text("Picture Credits")
                 } footer: {
-                    Text("No ads, no purchases, no tracking. This app never connects to the internet; your pictures and results stay on this iPad.")
+                    if library.isUsed {
+                        Text("No ads, no purchases, no tracking. This app only connects to its own server, to fetch new pictures; your pictures and results stay on this iPad.")
+                    } else {
+                        Text("No ads, no purchases, no tracking. This app never connects to the internet; your pictures and results stay on this iPad.")
+                    }
                 }
             }
             .navigationTitle("Settings")
         }
-    }
-}
-
-struct CreditsView: View {
-    var body: some View {
-        List {
-            ForEach(PictureCategory.allCases) { category in
-                Section {
-                    ForEach(Catalog.shared.pictures.filter { $0.category == category }) { picture in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(picture.localizedTitle).font(.headline)
-                            Text(picture.author)
-                            Text(picture.license).foregroundStyle(.secondary)
-                            Text(picture.source.absoluteString).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                        }
-                    }
-                } header: { Text(category.title) }
-            }
-            Section {
-                Text("NASA pictures are used under NASA's media guidelines. NASA does not endorse this app.")
-            }
-        }
-        .navigationTitle("Picture Credits")
     }
 }

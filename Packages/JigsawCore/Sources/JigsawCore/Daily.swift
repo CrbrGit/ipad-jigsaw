@@ -6,6 +6,62 @@ public struct DailyChoice: Codable, Hashable, Sendable {
     public private(set) var shown: [String: Int]
     /// The pictures there were at the very first choice. Any other is new until shown.
     public let known: Set<String>
+    /// The pictures of the coming days, so that they can be on the device before they are needed.
+    public private(set) var queue: [String] = []
+
+    private init(day: Int, picture: String, shown: [String: Int], known: Set<String>, queue: [String] = []) {
+        (self.day, self.picture, self.shown, self.known, self.queue) = (day, picture, shown, known, queue)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(day: values.decode(Int.self, forKey: .day), picture: values.decode(String.self, forKey: .picture),
+                      shown: values.decode([String: Int].self, forKey: .shown), known: values.decode(Set<String>.self, forKey: .known),
+                      // Earlier versions planned nothing.
+                      queue: values.decodeIfPresent([String].self, forKey: .queue) ?? [])
+    }
+
+    /// The choice for `day` as the app uses it: from the planned ones, with `length` more planned after it.
+    /// Pictures in `stored`, those on the device, are preferred, so that a missing connection does not matter.
+    public static func plan(after last: DailyChoice?, day: Int, pictures: [String], finished: Set<String>, stored: Set<String>,
+                            length: Int, seed: UInt32) -> DailyChoice? {
+        var choice = last
+        choice?.fill(pictures: pictures, finished: finished, length: length, seed: seed)
+        if choice?.day != day || !pictures.contains(choice?.picture ?? "") {
+            if let last = choice, let planned = last.queue.first(where: stored.contains) ?? last.queue.first {
+                choice = DailyChoice(day: day, picture: planned, shown: last.shown.merging([planned: day]) { $1 }, known: last.known, queue: last.queue)
+            } else {
+                choice = next(after: last, day: day, pictures: pictures, finished: finished, seed: seed)
+            }
+            choice?.fill(pictures: pictures, finished: finished, length: length, seed: seed)
+        }
+        return choice
+    }
+
+    /// Brings `queue` up to date, with the same order of preference as `next`. What is already planned stays, except that
+    /// new pictures go first and finished ones give way.
+    public mutating func fill(pictures: [String], finished: Set<String>, length: Int, seed: UInt32) {
+        var random = SeededRandom(seed: seed)
+        let all = Set(pictures), planned = queue.filter { all.contains($0) && $0 != picture }, isPlanned = Set(planned)
+        let isNew = { [known, shown] (id: String) in !known.contains(id) && shown[id] == nil }
+        let others = pictures.filter { !isPlanned.contains($0) && $0 != picture }, waiting = others.filter { shown[$0] == nil }
+        let unplayed = waiting.filter { !finished.contains($0) && !isNew($0) }
+        var spare = unplayed.count
+        let kept = planned.filter { id in
+            guard finished.contains(id) else { return true }
+            spare -= 1
+            return spare < 0
+        }
+        let oldest = others.enumerated().filter { shown[$1] != nil }
+            .sorted { (shown[$0.element, default: 0], $0.offset) < (shown[$1.element, default: 0], $1.offset) }.map(\.element)
+        var result = kept.filter(isNew)
+        result += random.shuffled(waiting.filter(isNew))
+        result += kept.filter { !isNew($0) }
+        result += random.shuffled(unplayed)
+        result += random.shuffled(waiting.filter { finished.contains($0) && !isNew($0) })
+        result += oldest
+        queue = Array(result.prefix(length))
+    }
 
     /// The choice for `day`: `last` itself while it still holds, otherwise a new one. `nil` without pictures.
     /// New pictures come first, then those never shown, then those never shown but finished, then the one shown longest ago.
@@ -22,7 +78,7 @@ public struct DailyChoice: Codable, Hashable, Sendable {
         } else {
             return nil
         }
-        return DailyChoice(day: day, picture: picture, shown: shown.merging([picture: day]) { $1 }, known: known)
+        return DailyChoice(day: day, picture: picture, shown: shown.merging([picture: day]) { $1 }, known: known, queue: last?.queue ?? [])
     }
 }
 

@@ -103,6 +103,11 @@ private struct FinishedDetail: View {
                 }
             }
         }
-        .task { image = await Thumbnails.shared.image(item.pictureID, pixels: 2000) }
+        .task {
+            // The small version at once; the large one when it is on this iPad or can be fetched.
+            image = await Thumbnails.shared.small(item.pictureID, pixels: 700)
+            _ = await PictureLibrary.shared.ensure(item.pictureID)
+            if let large = await Thumbnails.shared.image(item.pictureID, pixels: 2000) { image = large }
+        }
     }
 }

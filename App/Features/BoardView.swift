@@ -29,6 +29,8 @@ struct BoardLoader: View {
         }
         .task {
             guard model == nil else { return }
+            // Normally on this iPad already. Not after restoring a backup, for example.
+            _ = await PictureLibrary.shared.ensure(game.picture)
             guard let assets = await BoardAssets.make(for: game) else { failed = true; return }
             let model = BoardModel(game: game, assets: assets, table: table)
             model.reduceMotion = reduceMotion

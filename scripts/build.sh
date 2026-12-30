@@ -3,7 +3,8 @@
 #   scripts/build.sh sim          build for the simulator and run all static checks
 #   scripts/build.sh test [name]  unit and UI tests; name is a simulator, default "iPad Pro 13-inch (M5)";
 #                                 set SIMULATOR_OS to choose its version
-#   scripts/build.sh ipa          unsigned build/Jigsaw.ipa for AltStore or SideStore
+#   scripts/build.sh ipa          unsigned build/Jigsaw.ipa for AltStore or SideStore;
+#                                 set LIBRARY_URL to the https address of a picture library to fetch pictures from
 set -euo pipefail
 cd "$(dirname "$0")/.."
 xcodegen generate --quiet
@@ -33,7 +34,10 @@ case "${1:-sim}" in
     ;;
   ipa)
     rm -rf build/Jigsaw.xcarchive build/Payload build/Jigsaw.ipa
-    quiet archive "${common[@]}" -configuration Release -destination 'generic/platform=iOS' -archivePath build/Jigsaw.xcarchive
+    quiet archive "${common[@]}" -configuration Release -destination 'generic/platform=iOS' -archivePath build/Jigsaw.xcarchive "LIBRARY_URL=${LIBRARY_URL:-}"
+    found=$(/usr/libexec/PlistBuddy -c 'Print :LibraryURL' build/Jigsaw.xcarchive/Products/Applications/Jigsaw.app/Info.plist)
+    [ "$found" = "${LIBRARY_URL:-}" ] || { echo "The library address did not get into the app" >&2; exit 1; }
+    if [ -n "$found" ]; then echo "fetches pictures from the library"; else echo "no library address: this app stays offline"; fi
     scripts/check_privacy.sh build/Jigsaw.xcarchive/Products/Applications/Jigsaw.app
     cp -R build/Jigsaw.xcarchive/Products/Applications build/Payload
     (cd build && zip -qry Jigsaw.ipa Payload -x '*.DS_Store' && rm -rf Payload)

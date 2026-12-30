@@ -8,6 +8,8 @@ enum SettingKey {
     static let cutStyle = "cutStyle"
     static let rotates = "rotates"
     static let daily = "daily"
+    static let recent = "recentPictures"
+    static let hidesFinished = "hidesFinished"
 }
 
 /// Table surface behind the puzzle.

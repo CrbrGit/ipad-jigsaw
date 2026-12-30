@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld of %lld pictures are on this iPad, the others load when you open them.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld pictures are on this iPad, the others load when you open them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld images sur %lld sont sur cet iPad, les autres se chargent à l'ouverture."
+          }
+        }
+      }
+    },
     "%lld pieces": {
       "localizations": {
         "en": {
@@ -185,6 +201,22 @@
         }
       }
     },
+    "About this picture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About this picture"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À propos de cette image"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "en": {
@@ -197,6 +229,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tout"
+          }
+        }
+      }
+    },
+    "All %lld pictures are on this iPad.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %lld pictures are on this iPad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les %lld images sont sur cet iPad."
           }
         }
       }
@@ -245,6 +293,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Art"
+          }
+        }
+      }
+    },
+    "Author, source and licence of a picture are shown before its puzzle starts, under “About this picture”.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Author, source and licence of a picture are shown before its puzzle starts, under “About this picture”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'auteur, la source et la licence d'une image sont indiqués avant de commencer son puzzle, sous « À propos de cette image »."
           }
         }
       }
@@ -777,6 +841,22 @@
         }
       }
     },
+    "Hide finished puzzles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide finished puzzles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les puzzles terminés"
+          }
+        }
+      }
+    },
     "Hint": {
       "localizations": {
         "en": {
@@ -885,6 +965,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lin"
+          }
+        }
+      }
+    },
+    "Loads when opened": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loads when opened"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se charge à l'ouverture"
           }
         }
       }
@@ -1081,6 +1177,22 @@
         }
       }
     },
+    "No ads, no purchases, no tracking. This app only connects to its own server, to fetch new pictures; your pictures and results stay on this iPad.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No ads, no purchases, no tracking. This app only connects to its own server, to fetch new pictures; your pictures and results stay on this iPad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune publicité, aucun achat, aucun suivi. Cette app ne se connecte qu'à son propre serveur, pour récupérer de nouvelles images ; vos images et vos résultats restent sur cet iPad."
+          }
+        }
+      }
+    },
     "No edge pieces left here.": {
       "localizations": {
         "en": {
@@ -1193,6 +1305,22 @@
         }
       }
     },
+    "Other": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres"
+          }
+        }
+      }
+    },
     "Patience pays off!": {
       "localizations": {
         "en": {
@@ -1205,6 +1333,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "La patience est récompensée !"
+          }
+        }
+      }
+    },
+    "Picture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image"
           }
         }
       }
@@ -1253,6 +1397,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Image à recadrer"
+          }
+        }
+      }
+    },
+    "Pictures": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pictures"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images"
           }
         }
       }
@@ -1861,6 +2021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cette image n'est plus disponible"
+          }
+        }
+      }
+    },
+    "This picture is not on this iPad yet. Try again later, or choose another one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This picture is not on this iPad yet. Try again later, or choose another one."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette image n'est pas encore sur cet iPad. Réessayez plus tard ou choisissez-en une autre."
           }
         }
       }

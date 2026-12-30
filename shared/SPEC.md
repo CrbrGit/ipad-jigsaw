@@ -103,6 +103,8 @@ The device remembers the day and picture of the last choice, the day each pictur
 
 If all were shown, take the one shown longest ago.
 
+The apps plan the pictures of the coming days in the same order, so that they can be downloaded in advance. Planned pictures keep their place, except that new ones go first and finished ones give way to unfinished ones. `dailyQueues` in `vectors.json` has the expected results; the first day is chosen as above and then the plan is filled with the same seed.
+
 ## Save format
 
 JSON, version 2 (version 1 had other piece shapes). Shapes are never stored, since the seed reproduces them.

@@ -1,17 +1,32 @@
 import Foundation
+import SwiftUI
+import Synchronization
 
-nonisolated enum PictureCategory: String, Codable, CaseIterable, Identifiable {
-    case nature, animals, cities, art, space, food
-    var id: Self { self }
+/// One of the app's own categories, or a folder of the server's library under its own name.
+nonisolated struct PictureCategory: Hashable, Identifiable, Codable {
+    let name: String
+    var id: String { name }
 
-    var title: LocalizedStringResource {
+    static let nature = Self(name: "nature"), animals = Self(name: "animals"), cities = Self(name: "cities")
+    static let art = Self(name: "art"), space = Self(name: "space"), food = Self(name: "food")
+    static let known = [nature, animals, cities, art, space, food]
+
+    init(name: String) { self.name = name }
+    init(from decoder: any Decoder) throws { name = String(try decoder.singleValueContainer().decode(String.self).prefix(40)) }
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(name)
+    }
+
+    var title: Text {
         switch self {
-        case .nature: "Nature"
-        case .animals: "Animals"
-        case .cities: "Cities"
-        case .art: "Art"
-        case .space: "Space"
-        case .food: "Food"
+        case .nature: Text("Nature")
+        case .animals: Text("Animals")
+        case .cities: Text("Cities")
+        case .art: Text("Art")
+        case .space: Text("Space")
+        case .food: Text("Food")
+        default: name.isEmpty ? Text("Other") : Text(verbatim: name)
         }
     }
 
@@ -23,38 +38,71 @@ nonisolated enum PictureCategory: String, Codable, CaseIterable, Identifiable {
         case .art: "paintpalette"
         case .space: "moon.stars"
         case .food: "fork.knife"
+        default: "folder"
         }
     }
 }
 
 nonisolated struct CatalogPicture: Codable, Identifiable, Hashable {
     let id: String
-    let file: String
+    /// Name in the app itself. Pictures from the server have a version instead.
+    var file: String?
+    var version: String?
     let category: PictureCategory
     let title: [String: String]
-    let author: String
-    let source: URL
-    let license: String
+    var author: String?
+    var source: String?
+    var license: String?
+    /// No longer offered, but still needed for a puzzle in progress or a result.
+    var gone: Bool?
+
+    var isFromLibrary: Bool { version != nil }
+    var leaving: Self {
+        var copy = self
+        copy.gone = true
+        return copy
+    }
 
     /// In the language the app is running in, else English.
     var localizedTitle: String {
         let language = Bundle.main.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en"
-        return title[language] ?? title["en"] ?? id
+        return title[language] ?? title["en"] ?? String(localized: "Picture")
     }
 }
 
-nonisolated struct Catalog: Codable {
+nonisolated struct Catalog {
+    /// Everything to choose from.
     let pictures: [CatalogPicture]
+    /// Also those no longer offered.
+    let all: [CatalogPicture]
+    private let byID: [String: CatalogPicture]
 
-    static let shared: Catalog = {
+    private init(_ all: [CatalogPicture]) {
+        self.all = all
+        pictures = all.filter { $0.gone != true }
+        byID = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+    }
+
+    private struct File: Decodable { let pictures: [CatalogPicture] }
+
+    private static let bundled: [CatalogPicture] = {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
               let data = try? Data(contentsOf: url),
-              let catalog = try? JSONDecoder().decode(Catalog.self, from: data) else {
+              let file = try? JSONDecoder().decode(File.self, from: data) else {
             assertionFailure("catalog.json is missing or damaged")
-            return Catalog(pictures: [])
+            return []
         }
-        return catalog
+        return file.pictures
     }()
 
-    func picture(_ id: String) -> CatalogPicture? { pictures.first { $0.id == id } }
+    private static let current = Mutex(Catalog(bundled))
+    static var shared: Catalog { current.withLock { $0 } }
+
+    /// Replaces the pictures from the server.
+    static func offer(_ library: [CatalogPicture]) {
+        let catalog = Catalog(library + bundled)
+        current.withLock { $0 = catalog }
+    }
+
+    func picture(_ id: String) -> CatalogPicture? { byID[id] }
 }

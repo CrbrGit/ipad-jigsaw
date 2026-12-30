@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs a command while watching the app in the simulator; fails if the app opens a network connection.
+# Connections within this machine do not count: a test talks to a silent server of its own.
 #   scripts/watch_connections.sh <command> [arguments]
 # Samples twice a second, so it complements check_privacy.sh, which looks for networking code.
 set -euo pipefail
@@ -24,7 +25,7 @@ wait "$control" 2>/dev/null || true
   while [ ! -e "$log/stop" ]; do
     for pid in $(pgrep -x Jigsaw || true); do
       echo "$pid" >> "$log/seen"
-      lsof -nP -a -i -p "$pid" 2>/dev/null | sed 1d >> "$log/open" || true
+      lsof -nP -a -i -p "$pid" 2>/dev/null | sed 1d | grep -vE ' (TCP|UDP) 127\.0\.0\.1:' >> "$log/open" || true
     done
     sleep 0.5
   done

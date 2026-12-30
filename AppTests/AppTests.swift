@@ -1,8 +1,11 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import JigsawCore
 import SwiftData
+import Synchronization
 import Testing
+import UniformTypeIdentifiers
 @testable import Jigsaw
 
 @MainActor
@@ -25,15 +28,15 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
 
 @MainActor @Suite struct CatalogTests {
     @Test func everyPictureIsBundledCreditedAndTranslated() {
-        let pictures = Catalog.shared.pictures
+        let pictures = Catalog.shared.pictures.filter { !$0.isFromLibrary }
         #expect(pictures.count >= 60)
         #expect(Set(pictures.map(\.id)).count == pictures.count)
         for picture in pictures {
             #expect(PictureFiles.load(picture.id, maxPixels: 64) != nil, "\(picture.id)")
-            #expect(!picture.author.isEmpty && picture.source.scheme == "https")
+            #expect(picture.author?.isEmpty == false && picture.license?.isEmpty == false && picture.source?.hasPrefix("https://") == true)
             #expect(picture.title["en"] != nil && picture.title["fr"] != nil)
         }
-        for category in PictureCategory.allCases { #expect(pictures.contains { $0.category == category }) }
+        for category in PictureCategory.known { #expect(pictures.contains { $0.category == category }) }
     }
 
     @Test func todayFollowsTheLocalCalendar() throws {
@@ -41,7 +44,7 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
         let london = Today(date: moment, timeZone: try #require(TimeZone(identifier: "Europe/London")))
         let paris = Today(date: moment, timeZone: try #require(TimeZone(identifier: "Europe/Paris")))
         #expect(paris.dayNumber == london.dayNumber + 1)
-        #expect(london.picture != nil)
+        #expect(london.dayNumber == Daily.dayNumber(year: 2028, month: 2, day: 29))
     }
 }
 
@@ -159,13 +162,158 @@ struct TodayTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let day = Date(timeIntervalSince1970: 1_798_632_000), all = Catalog.shared.pictures
-        let first = try #require(Today(date: day, timeZone: .gmt).picture(finished: [], defaults: defaults))
-        #expect(Today(date: day, timeZone: .gmt).picture(finished: [first.id], defaults: defaults)?.id == first.id)
+        let first = try #require(Today(date: day, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults))
+        #expect(Today(date: day, timeZone: .gmt).picture(finished: [first.id], stored: [], defaults: defaults)?.id == first.id)
         var seen: Set = [first.id]
         for later in 1..<all.count {
-            let next = try #require(Today(date: day + Double(later) * 86_400, timeZone: .gmt).picture(finished: [], defaults: defaults))
+            let next = try #require(Today(date: day + Double(later) * 86_400, timeZone: .gmt).picture(finished: [], stored: [], defaults: defaults))
             seen.insert(next.id)
         }
         #expect(seen.count == all.count)
+    }
+}
+
+/// Answers the app's requests inside the tests: path to status and content.
+nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
+    static let answers = Mutex<[String: (Int, Data)]>([:])
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let url = request.url!, (status, data) = Self.answers.withLock { $0[url.path] } ?? (404, Data())
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+/// Pictures from the server. One after the other, since they change the catalog everything shares.
+@MainActor @Suite(.serialized) final class LibraryTests {
+    private let files = LibraryFiles(folder: URL.temporaryDirectory.appending(path: "library-\(UUID().uuidString)"))
+    private let base = URL(string: "https://library.invalid/puzzle/library/")!
+
+    init() { StubServer.answers.withLock { $0 = [:] } }
+    isolated deinit {
+        Catalog.offer([])
+        try? FileManager.default.removeItem(at: files.folder)
+    }
+
+    /// As after a new start of the app.
+    private func open() -> PictureLibrary {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubServer.self]
+        return PictureLibrary(base: base, files: files, client: LibraryClient(base: base, configuration: configuration))
+    }
+
+    private func id(_ n: Int) -> String { "p-" + String(repeating: "0", count: 16 - String(n).count) + String(n) }
+
+    private func serve(_ numbers: [Int], extra: String = "") throws {
+        let jpeg = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, testImage(), nil)
+        #expect(CGImageDestinationFinalize(destination))
+        let entries = numbers.map { #"{"id":"\#(id($0))","version":"0123456789","category":"Family","title":{"en":"Picture \#($0)"}}"# }
+        let list = Data(#"{"format":1,"pictures":[\#((entries + (extra.isEmpty ? [] : [extra])).joined(separator: ","))]}"#.utf8)
+        StubServer.answers.withLock { answers in
+            answers = ["/puzzle/library/catalog.json": (200, list)]
+            for number in numbers {
+                for kind in ["pictures", "thumbs"] { answers["/puzzle/library/\(kind)/\(id(number)).jpg"] = (200, jpeg as Data) }
+            }
+        }
+    }
+
+    private func answerList(_ status: Int, _ text: String) {
+        StubServer.answers.withLock { $0["/puzzle/library/catalog.json"] = (status, Data(text.utf8)) }
+    }
+
+    private var offered: Set<String> { Set(Catalog.shared.pictures.filter(\.isFromLibrary).map(\.id)) }
+
+    @Test func newPicturesArriveAndRemovedOnesLeave() async throws {
+        // Unusable entries are left out, the others still count.
+        try serve([1, 2, 3], extra: #"{"id":"../evil","version":"0123456789","category":"x","title":{}},{"id":5}"#)
+        let library = open()
+        #expect(offered.isEmpty)
+        await library.update(.init())
+        #expect(offered == [id(1), id(2), id(3)] && library.stored == offered && library.revision == 1)
+        let first = try #require(Catalog.shared.picture(id(1)))
+        #expect(first.localizedTitle == "Picture 1" && first.category == PictureCategory(name: "Family"))
+        #expect(files.has(.pictures, first) && files.has(.thumbs, first))
+
+        // 1 is being played, 2 is not. Both leave the server, 4 comes.
+        try serve([3, 4])
+        let later = open()
+        #expect(offered == [id(1), id(2), id(3)], "known at once, before the server is asked")
+        await later.update(.init(games: [id(1)]))
+        #expect(offered == [id(3), id(4)] && later.isStored(id(1)))
+        #expect(files.has(.pictures, first) && files.has(.thumbs, first) && Catalog.shared.picture(id(1))?.localizedTitle == "Picture 1")
+        #expect(Catalog.shared.picture(id(2)) == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "pictures").path).count == 3)
+    }
+
+    @Test func ofManyOnlyTheNextOnesAreKeptLarge() async throws {
+        let all = Array(1...(PictureLibrary.keepAll + 50))
+        try serve(all)
+        let library = open()
+        await library.update(.init(games: [id(1)], upcoming: [id(2), id(3)], recent: [id(3), id(4)]))
+        #expect(library.stored == [id(1), id(2), id(3), id(4)])
+        #expect(all.allSatisfy { files.has(.thumbs, Catalog.shared.picture(id($0))!) })
+        #expect(!library.isStored(id(9)) && library.isStored("great-wave"))
+        #expect(await library.ensure(id(9)))
+        #expect(library.isStored(id(9)))
+        await library.update(.init(upcoming: [id(2)], recent: [id(9)]))
+        #expect(library.stored == [id(2), id(9)])
+    }
+
+    @Test func uselessAnswersChangeNothing() async throws {
+        try serve([1, 2])
+        await open().update(.init())
+        let before = Catalog.shared.all
+        for (status, text) in [(200, "<html>"), (200, #"{"format":2,"pictures":[]}"#), (404, ""), (503, "")] {
+            answerList(status, text)
+            let library = open()
+            await library.update(.init())
+            #expect(Catalog.shared.all == before && library.stored == [id(1), id(2)] && library.revision == 0)
+        }
+        // An error page instead of a picture is not stored.
+        try serve([1, 2, 3])
+        StubServer.answers.withLock { $0["/puzzle/library/pictures/\(id(3)).jpg"] = (200, Data("<html>".utf8)) }
+        let library = open()
+        await library.update(.init())
+        #expect(offered.count == 3 && library.stored == [id(1), id(2)])
+        #expect(await !library.ensure(id(3)))
+    }
+
+    /// A server that takes connections but never says anything, and one that does not run at all.
+    @Test(arguments: [true, false]) func aServerThatIsDownIsGivenUpSoon(answersCalls: Bool) async throws {
+        try serve([1])
+        await open().update(.init())
+        try files.write(Catalog.shared.all.filter(\.isFromLibrary) + [CatalogPicture(id: id(2), version: "0123456789", category: .nature, title: [:])])
+
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let listener = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(listener) }
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let isOpen = withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, size) == 0 && getsockname(listener, $0, &size) == 0 }
+        }
+        #expect(isOpen && (!answersCalls || listen(listener, 5) == 0))
+
+        let down = try #require(URL(string: "https://127.0.0.1:\(UInt16(bigEndian: address.sin_port))/"))
+        let library = PictureLibrary(base: down, files: files, client: LibraryClient(base: down, patience: 1))
+        #expect(offered == [id(1), id(2)] && library.isStored(id(1)), "everything known is there without waiting")
+        let begin = ContinuousClock.now
+        await library.update(.init())
+        #expect(await !library.ensure(id(2)))
+        #expect(await library.ensure(id(1)), "what is stored needs no server")
+        #expect(ContinuousClock.now - begin < .seconds(6))
+        #expect(offered == [id(1), id(2)] && library.stored == [id(1)] && library.revision == 0)
+    }
+
+    @Test func aBuildWithoutAddressStaysOffline() async {
+        let library = PictureLibrary(base: nil, files: files)
+        await library.update(.init())
+        #expect(!library.isUsed && !FileManager.default.fileExists(atPath: files.folder.path))
     }
 }
