@@ -91,7 +91,7 @@ struct BoardView: View {
         .statusBarHidden()
         .onAppear(perform: connect)
         .onChange(of: table) { model.table = table }
-        .onChange(of: scenePhase) { if scenePhase != .active { save(model.game) } }
+        .onChange(of: scenePhase) { if scenePhase == .active { model.scene.layout() } else { save(model.game) } }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled, !model.isFinished {

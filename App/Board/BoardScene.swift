@@ -46,7 +46,8 @@ final class BoardScene: SKScene {
     private var lastScrollTime: TimeInterval = 0
     private var lastUpdate: TimeInterval = 0
     private var fittedZoom: CGFloat = 1
-    private var userMovedCamera = false
+    /// What the last layout was made for.
+    private var laidOut: (size: CGSize, insets: UIEdgeInsets)?
     private var pinchCentre = CGPoint.zero
 
     /// Space the SwiftUI controls cover, in points.
@@ -129,15 +130,19 @@ final class BoardScene: SKScene {
     private var trayStripHeight: CGFloat { Self.trayHeight + insets.bottom }
     private var zoom: CGFloat { 1 / cameraNode.xScale }
 
-    private func layout() {
-        guard view != nil, size.width > 0, size.height > 0 else { return }
+    /// Also fits the picture again, for example after the iPad was turned. Does nothing when the size is still the same.
+    func layout() {
+        // In the background the size may change for a moment, for the pictures in the app switcher. That must not move anything.
+        guard view != nil, size.width > 0, size.height > 0, UIApplication.shared.applicationState != .background else { return }
+        guard laidOut?.size != size || laidOut?.insets != insets else { return }
+        laidOut = (size, insets)
         let strip = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: trayStripHeight)
         trayBackground.path = CGPath(rect: strip, transform: nil)
         trayContent.position.y = strip.maxY - Self.trayHeight / 2
         layoutTray(animated: false)
 
         findFittedZoom()
-        if userMovedCamera { setZoom(zoom, keeping: CGPoint(x: free.midX, y: free.midY)) } else { fitCamera(animated: false) }
+        fitCamera(animated: false)
         arrangeTable()
     }
 
@@ -198,7 +203,6 @@ final class BoardScene: SKScene {
     }
 
     func fitCamera(animated: Bool) {
-        userMovedCamera = false
         let corner = CGPoint(x: free.midX - model.grid.width * fittedZoom / 2, y: free.midY - model.grid.height * fittedZoom / 2)
         let centre = cameraPosition(corner: corner, zoom: fittedZoom)
         if animated, !model.reduceMotion {
@@ -214,18 +218,16 @@ final class BoardScene: SKScene {
     private func setZoom(_ newZoom: CGFloat, keeping viewPoint: CGPoint) {
         let before = convertPoint(fromView: viewPoint)
         let closest = 170 / min(model.grid.cellWidth, model.grid.cellHeight)
-        cameraNode.setScale(1 / min(max(newZoom, fittedZoom * 0.5), max(closest, fittedZoom)))
+        cameraNode.setScale(1 / min(max(newZoom, fittedZoom), max(closest, fittedZoom)))
         let after = convertPoint(fromView: viewPoint)
         cameraNode.position.x += before.x - after.x
         cameraNode.position.y += before.y - after.y
-        userMovedCamera = true
         clampCamera()
     }
 
     private func panCamera(byView delta: CGPoint) {
         cameraNode.position.x -= delta.x / zoom
         cameraNode.position.y += delta.y / zoom
-        userMovedCamera = true
         clampCamera()
     }
 
