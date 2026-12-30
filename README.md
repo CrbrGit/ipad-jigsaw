@@ -4,7 +4,7 @@ A jigsaw puzzle app for iPad (iPadOS 26 or later), in English and French. No ads
 
 - 12 to 500 pieces, classic or irregular cut, optional piece rotation
 - 67 bundled pictures, a puzzle of the day, and puzzles from your own photos
-- Hints, sorting trays, edges-only filter, reference picture, autosave
+- Hints, edges-only filter, reference picture, autosave
 - Gallery of finished puzzles, best times and milestones
 
 ## Layout

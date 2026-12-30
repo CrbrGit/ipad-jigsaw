@@ -140,7 +140,7 @@ final class BoardScene: SKScene {
         if userMovedCamera { setZoom(zoom, keeping: CGPoint(x: free.midX, y: free.midY)) } else { fitCamera(animated: false) }
     }
 
-    /// Height of the row of tray buttons, with its distance to the tray.
+    /// Height of the row above the tray, with its distance to the tray.
     static let trayButtonsHeight: CGFloat = 58
 
     /// What the controls leave for the picture, in view points.
@@ -414,7 +414,6 @@ final class BoardScene: SKScene {
             moved = true
             move(group: id, byView: CGPoint(x: point.x - last.x, y: point.y - last.y))
             drag = .group(id: id, piece: piece, start: start, last: point, moved: moved)
-            updateTrayTarget(group: id, at: point)
         case .tray(let piece, let start, let last, var scrolling):
             let dx = point.x - start.x, dy = point.y - start.y
             if !scrolling {
@@ -425,6 +424,12 @@ final class BoardScene: SKScene {
                 }
                 scrolling = abs(dx) > 8 || piece == nil
                 if !scrolling { return }
+            }
+            // A finger that leaves the tray upwards takes the piece along, however far to the side it went.
+            if let piece, point.y < size.height - trayStripHeight {
+                trayVelocity = 0
+                pull(piece, to: point)
+                return
             }
             let step = point.x - last.x
             let elapsed = max(touch.timestamp - lastScrollTime, 1.0 / 240)
@@ -470,8 +475,6 @@ final class BoardScene: SKScene {
     private func endDrag() {
         drag = .none
         dragTouch = nil
-        model.isDraggingSinglePiece = false
-        model.highlightedTray = nil
     }
 
     private func lift(_ id: Int) {
@@ -507,21 +510,11 @@ final class BoardScene: SKScene {
             node.run(.scale(to: 1, duration: 0.14))
         }
         drag = .group(id: id, piece: piece, start: viewPoint, last: viewPoint, moved: true)
-        updateTrayTarget(group: id, at: viewPoint)
-    }
-
-    private func updateTrayTarget(group id: Int, at viewPoint: CGPoint) {
-        let single = model.game.group(id)?.pieces.count == 1
-        if model.isDraggingSinglePiece != single { model.isDraggingSinglePiece = single }
-        let target = single ? model.trayButtonFrames.first { $0.value.insetBy(dx: -8, dy: -8).contains(viewPoint) }?.key : nil
-        if model.highlightedTray != target { model.highlightedTray = target }
     }
 
     private func release(_ id: Int, at viewPoint: CGPoint) {
-        let button = model.trayButtonFrames.first { $0.value.insetBy(dx: -8, dy: -8).contains(viewPoint) }?.key
-        if let tray = button ?? (isInTray(viewPoint) ? model.selectedTray : nil) {
-            let index = button == nil ? max(0, trayIndex(at: viewPoint)) : nil
-            if model.returnToTray(group: id, tray: tray, beforeVisible: index) {
+        if isInTray(viewPoint) {
+            if model.returnToTray(group: id, beforeVisible: max(0, trayIndex(at: viewPoint))) {
                 let node = groupNodes.removeValue(forKey: id)
                 node?.children.forEach { $0.removeFromParent() }
                 node?.removeFromParent()

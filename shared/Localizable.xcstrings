@@ -585,22 +585,6 @@
         }
       }
     },
-    "Drag pieces onto the “Tray %lld” button to sort them, for example all the sky.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drag pieces onto the “Tray %lld” button to sort them, for example all the sky."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faites glisser des pièces sur le bouton « Plateau %lld » pour les trier, par exemple tout le ciel."
-          }
-        }
-      }
-    },
     "Drag to move, pinch to zoom.": {
       "localizations": {
         "en": {
@@ -917,22 +901,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Magnifique !"
-          }
-        }
-      }
-    },
-    "Main tray": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Main tray"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plateau principal"
           }
         }
       }
@@ -1721,22 +1689,6 @@
         }
       }
     },
-    "Sorting tray %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sorting tray %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plateau de tri %lld"
-          }
-        }
-      }
-    },
     "Sounds": {
       "localizations": {
         "en": {
@@ -1941,22 +1893,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Temps de jeu"
-          }
-        }
-      }
-    },
-    "Tray %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tray %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plateau %lld"
           }
         }
       }

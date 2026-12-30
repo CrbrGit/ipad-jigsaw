@@ -36,7 +36,6 @@ public struct DropResult: Hashable, Sendable {
 public struct Game: Codable, Hashable, Sendable {
     /// 2: new piece shapes, so older saves would show different pieces.
     public static let formatVersion = 2
-    public static let trayCount = 4
     /// Snap distance as a fraction of the shorter cell side.
     public static let snapFraction = 0.24
 
@@ -50,8 +49,7 @@ public struct Game: Codable, Hashable, Sendable {
     public private(set) var locked: Set<Int> = []
     /// Drawn in order: the last one is on top.
     public private(set) var groups: [PieceGroup] = []
-    /// Tray 0 is the main one; the others are for sorting.
-    public private(set) var trays: [[TrayPiece]]
+    public private(set) var tray: [TrayPiece] = []
     public private(set) var hintsUsed = 0
     public private(set) var moves = 0
     public var elapsedSeconds: Double = 0
@@ -67,11 +65,9 @@ public struct Game: Codable, Hashable, Sendable {
         // A different stream from the cut's, so the order says nothing about the shapes.
         var random = SeededRandom(seed: seed ^ 0x5A5A_5A5A)
         let order = random.shuffled(Array(0..<grid.pieceCount))
-        var main: [TrayPiece] = []
         for piece in order {
-            main.append(TrayPiece(piece: piece, quarterTurns: rotates ? random.index(below: 4) : 0))
+            tray.append(TrayPiece(piece: piece, quarterTurns: rotates ? random.index(below: 4) : 0))
         }
-        trays = [main] + Array(repeating: [], count: Self.trayCount - 1)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -91,15 +87,15 @@ public struct Game: Codable, Hashable, Sendable {
         rotates = try c.decode(Bool.self, forKey: .rotates)
         locked = Set(try c.decode([Int].self, forKey: .locked))
         groups = try c.decode([PieceGroup].self, forKey: .groups)
-        trays = try c.decode([[TrayPiece]].self, forKey: .trays)
+        // A list of lists, because there once were several trays. Their pieces all come together.
+        tray = try c.decode([[TrayPiece]].self, forKey: .trays).flatMap { $0 }
         hintsUsed = try c.decode(Int.self, forKey: .hintsUsed)
         moves = try c.decode(Int.self, forKey: .moves)
         elapsedSeconds = try c.decode(Double.self, forKey: .elapsedSeconds)
         nextGroupID = try c.decode(Int.self, forKey: .nextGroupID)
 
-        let everything = Array(locked) + groups.flatMap(\.pieces) + trays.flatMap { $0.map(\.piece) }
-        guard grid.columns >= 1, grid.rows >= 1, trays.count == Self.trayCount,
-              everything.sorted() == Array(0..<grid.pieceCount) else {
+        let everything = Array(locked) + groups.flatMap(\.pieces) + tray.map(\.piece)
+        guard grid.columns >= 1, grid.rows >= 1,  everything.sorted() == Array(0..<grid.pieceCount) else {
             throw DecodingError.dataCorruptedError(forKey: .locked, in: c, debugDescription: "Every piece must appear exactly once")
         }
     }
@@ -114,7 +110,7 @@ public struct Game: Codable, Hashable, Sendable {
         try c.encode(rotates, forKey: .rotates)
         try c.encode(locked.sorted(), forKey: .locked)
         try c.encode(groups, forKey: .groups)
-        try c.encode(trays, forKey: .trays)
+        try c.encode([tray], forKey: .trays)
         try c.encode(hintsUsed, forKey: .hintsUsed)
         try c.encode(moves, forKey: .moves)
         try c.encode(elapsedSeconds, forKey: .elapsedSeconds)
@@ -143,54 +139,36 @@ public struct Game: Codable, Hashable, Sendable {
 
     // MARK: Moving
 
-    /// Takes a piece out of whichever tray holds it and centres it on `position`. Returns its new group.
+    /// Takes a piece out of the tray and centres it on `position`. Returns its new group.
     @discardableResult
     public mutating func takeFromTray(_ piece: Int, to position: Point) -> Int? {
-        for t in trays.indices {
-            guard let i = trays[t].firstIndex(where: { $0.piece == piece }) else { continue }
-            let entry = trays[t].remove(at: i)
-            let offset = position - grid.home(of: piece).rotated(quarterTurns: entry.quarterTurns)
-            let id = nextGroupID
-            nextGroupID += 1
-            groups.append(PieceGroup(id: id, pieces: [piece], offset: offset, quarterTurns: entry.quarterTurns))
-            return id
-        }
-        return nil
+        guard let i = tray.firstIndex(where: { $0.piece == piece }) else { return nil }
+        let entry = tray.remove(at: i)
+        let offset = position - grid.home(of: piece).rotated(quarterTurns: entry.quarterTurns)
+        let id = nextGroupID
+        nextGroupID += 1
+        groups.append(PieceGroup(id: id, pieces: [piece], offset: offset, quarterTurns: entry.quarterTurns))
+        return id
     }
 
     /// Only single pieces go back; joined ones would have to be broken apart.
     @discardableResult
-    public mutating func returnToTray(group id: Int, tray: Int, at index: Int? = nil) -> Bool {
-        guard trays.indices.contains(tray), let g = groups.firstIndex(where: { $0.id == id }),
-              groups[g].pieces.count == 1 else { return false }
+    public mutating func returnToTray(group id: Int, at index: Int? = nil) -> Bool {
+        guard let g = groups.firstIndex(where: { $0.id == id }), groups[g].pieces.count == 1 else { return false }
         let group = groups.remove(at: g)
         let entry = TrayPiece(piece: group.pieces[0], quarterTurns: group.quarterTurns)
-        trays[tray].insert(entry, at: min(max(index ?? trays[tray].count, 0), trays[tray].count))
+        tray.insert(entry, at: min(max(index ?? tray.count, 0), tray.count))
         return true
     }
 
-    public mutating func moveBetweenTrays(piece: Int, to tray: Int) {
-        guard trays.indices.contains(tray) else { return }
-        for t in trays.indices {
-            if let i = trays[t].firstIndex(where: { $0.piece == piece }) {
-                trays[tray].append(trays[t].remove(at: i))
-                return
-            }
-        }
-    }
-
-    public mutating func shuffleTray(_ tray: Int, seed: UInt32) {
+    public mutating func shuffleTray(seed: UInt32) {
         var random = SeededRandom(seed: seed)
-        trays[tray] = random.shuffled(trays[tray])
+        tray = random.shuffled(tray)
     }
 
     public mutating func rotateInTray(piece: Int) {
-        guard rotates else { return }
-        for t in trays.indices {
-            if let i = trays[t].firstIndex(where: { $0.piece == piece }) {
-                trays[t][i].quarterTurns = (trays[t][i].quarterTurns + 1) % 4
-            }
-        }
+        guard rotates, let i = tray.firstIndex(where: { $0.piece == piece }) else { return }
+        tray[i].quarterTurns = (tray[i].quarterTurns + 1) % 4
     }
 
     public mutating func bringToFront(group id: Int) {

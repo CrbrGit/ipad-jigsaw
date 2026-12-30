@@ -33,11 +33,11 @@ final class JigsawUITests: XCTestCase {
         waitForExpectations(timeout: 15)
         keep("setup")
         start.tap()
-        XCTAssert(app.buttons["tray-0"].waitForExistence(timeout: 60))
+        XCTAssert(app.staticTexts["piece-count"].waitForExistence(timeout: 60))
     }
 
-    private func count(_ app: XCUIApplication, tray: Int) -> Int {
-        Int((app.buttons["tray-\(tray)"].value as? String ?? "").filter(\.isNumber)) ?? -1
+    private func count(_ app: XCUIApplication) -> Int {
+        Int(app.staticTexts["piece-count"].label.filter(\.isNumber)) ?? -1
     }
 
     /// The first piece in the tray strip.
@@ -45,37 +45,31 @@ final class JigsawUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 60, dy: -76))
     }
 
-    func testDragResumeAndSortingTray() {
+    func testDragAndResume() {
         let app = launch()
         openDaily(app)
-        let total = count(app, tray: 0)
+        let total = count(app)
         XCTAssertEqual(total, 12)
         sleep(1)
         keep("board")
 
         firstPiece(app).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)))
-        XCTAssertEqual(count(app, tray: 0), total - 1)
-        firstPiece(app).press(forDuration: 0.05, thenDragTo: app.buttons["tray-1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
-        XCTAssertEqual(count(app, tray: 0), total - 2)
-        XCTAssertEqual(count(app, tray: 1), 1)
+        XCTAssertEqual(count(app), total - 1)
+        firstPiece(app).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)))
+        XCTAssertEqual(count(app), total - 2)
         keep("dragged")
-        app.buttons["tray-2"].tap()
-        XCTAssert(app.staticTexts["tray-note"].waitForExistence(timeout: 5))
-        keep("empty-tray")
-        app.buttons["tray-0"].tap()
 
         app.buttons["close-board"].tap()
         let resume = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'continue-'")).firstMatch
         XCTAssert(resume.waitForExistence(timeout: 10))
         keep("library")
         resume.tap()
-        XCTAssert(app.buttons["tray-0"].waitForExistence(timeout: 60))
-        XCTAssertEqual(count(app, tray: 0), total - 2)
-        XCTAssertEqual(count(app, tray: 1), 1)
+        XCTAssert(app.staticTexts["piece-count"].waitForExistence(timeout: 60))
+        XCTAssertEqual(count(app), total - 2)
     }
 
     func testFinishShowsUpInGallery() {
-        let app = launch(["-nearly-done"])
+        let app = launch(["-nearly-done", "-celebration", "confetti"])
         openDaily(app)
         for left in [2, 1, 0] {
             app.buttons["hint"].tap()
@@ -85,8 +79,8 @@ final class JigsawUITests: XCTestCase {
             usleep(2_500_000)
             place.tap()
             if left > 0 {
-                let tray = app.buttons["tray-0"]
-                expectation(for: NSPredicate { _, _ in self.count(app, tray: 0) == left }, evaluatedWith: tray)
+                let tray = app.staticTexts["piece-count"]
+                expectation(for: NSPredicate { _, _ in self.count(app) == left }, evaluatedWith: tray)
                 waitForExpectations(timeout: 10)
             }
         }
@@ -100,10 +94,32 @@ final class JigsawUITests: XCTestCase {
         keep("gallery")
     }
 
+    func testEveryCelebration() {
+        for show in ["balloons", "fireworks", "stars"] {
+            let app = launch(["-nearly-done", "-celebration", show])
+            openDaily(app)
+            for left in [2, 1, 0] {
+                app.buttons["hint"].tap()
+                let place = app.buttons["Place a Piece for Me"]
+                XCTAssert(place.waitForExistence(timeout: 10))
+                place.tap()
+                if left > 0 {
+                    expectation(for: NSPredicate { _, _ in self.count(app) == left }, evaluatedWith: app.staticTexts["piece-count"])
+                    waitForExpectations(timeout: 10)
+                }
+            }
+            XCTAssert(app.buttons["done"].waitForExistence(timeout: 20))
+            sleep(1)
+            keep("show-\(show)")
+            app.buttons["done"].tap()
+            app.terminate()
+        }
+    }
+
     func testLargePuzzleOpens() {
         let app = launch(["-pieceCount", "500"])
         openDaily(app, size: 500)
-        XCTAssertGreaterThan(count(app, tray: 0), 440)
+        XCTAssertGreaterThan(count(app), 440)
         app.switches["edges"].tap()
         sleep(1)
         keep("500-edges")

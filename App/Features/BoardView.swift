@@ -131,10 +131,7 @@ struct BoardView: View {
 
     /// Explains a tray that shows nothing.
     private var trayNote: LocalizedStringKey? {
-        if model.trayCounts[model.selectedTray] == 0 {
-            return model.selectedTray == 0 ? "No pieces left here."
-                : "Drag pieces onto the “Tray \(model.selectedTray)” button to sort them, for example all the sky."
-        }
+        if model.trayCount == 0 { return "No pieces left here." }
         return model.edgesOnly && model.visibleTray.isEmpty ? "No edge pieces left here." : nil
     }
 
@@ -180,54 +177,20 @@ struct BoardView: View {
     }
 
     private var trayBar: some View {
-        ViewThatFits(in: .horizontal) {
-            trayBar(words: true)
-            trayBar(words: false)
-        }
-        .padding(.horizontal, 16)
-    }
-
-    private func trayBar(words: Bool) -> some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(model.trayCounts.indices, id: \.self) { trayButton($0, words: words) }
+                Text("\(model.trayCount) pieces").monospacedDigit().foregroundStyle(.white)
+                    .accessibilityIdentifier("piece-count")
                 Spacer()
                 Toggle(isOn: $model.edgesOnly) { Label("Edges Only", systemImage: "square.dashed") }
                     .toggleStyle(.button)
                     .accessibilityIdentifier("edges")
-                Button { model.shuffleTray() } label: {
-                    if words { Label("Shuffle", systemImage: "shuffle") } else { Image(systemName: "shuffle") }
-                }
-                .accessibilityLabel(Text("Shuffle Tray"))
+                Button("Shuffle", systemImage: "shuffle") { model.shuffleTray() }
+                    .accessibilityLabel(Text("Shuffle Tray"))
             }
             .buttonStyle(.glass)
-            .lineLimit(1)
         }
-    }
-
-    private func trayButton(_ index: Int, words: Bool) -> some View {
-        let selected = model.selectedTray == index
-        let count = model.trayCounts[index]
-        return Button { model.selectedTray = index } label: {
-            HStack(spacing: 6) {
-                if words {
-                    index == 0 ? Text("Pieces") : Text("Tray \(index)")
-                } else {
-                    Image(systemName: index == 0 ? "tray.full" : "\(index).circle")
-                }
-                Text(count, format: .number).monospacedDigit()
-            }
-            .fontWeight(selected ? .bold : .regular)
-        }
-        .tint(selected || model.highlightedTray == index ? Color.accentColor : nil)
-        .scaleEffect(model.highlightedTray == index ? 1.25 : model.isDraggingSinglePiece ? 1.08 : 1)
-        .animation(.snappy(duration: 0.2), value: model.highlightedTray)
-        .animation(.snappy(duration: 0.2), value: model.isDraggingSinglePiece)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.trayButtonFrames[index] = $0 }
-        .accessibilityLabel(index == 0 ? Text("Main tray") : Text("Sorting tray \(index)"))
-        .accessibilityValue(Text("\(count) pieces"))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("tray-\(index)")
+        .padding(.horizontal, 16)
     }
 }
 

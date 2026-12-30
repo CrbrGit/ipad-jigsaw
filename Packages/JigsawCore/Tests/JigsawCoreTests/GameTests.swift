@@ -7,14 +7,14 @@ private func makeGame(count: Int = 24, rotates: Bool = false, seed: UInt32 = 3) 
 }
 
 private func allPieces(_ g: Game) -> [Int] {
-    (Array(g.locked) + g.groups.flatMap(\.pieces) + g.trays.flatMap { $0.map(\.piece) }).sorted()
+    (Array(g.locked) + g.groups.flatMap(\.pieces) + g.tray.map(\.piece)).sorted()
 }
 
 @Suite struct GameTests {
     @Test func newGameHoldsEveryPieceOnce() {
         let game = makeGame()
         #expect(allPieces(game) == Array(0..<game.grid.pieceCount))
-        #expect(game.trays[0].map(\.piece) != Array(0..<game.grid.pieceCount))
+        #expect(game.tray.map(\.piece) != Array(0..<game.grid.pieceCount))
         #expect(game.progress == 0)
     }
 
@@ -66,7 +66,7 @@ private func allPieces(_ g: Game) -> [Int] {
         let table = Point(5000, 5000)
         func place(_ piece: Int, nudge: Point) throws -> Int {
             let home = game.grid.home(of: piece).rotated(quarterTurns: turns)
-            let entry = try #require(game.trays[0].first { $0.piece == piece })
+            let entry = try #require(game.tray.first { $0.piece == piece })
             for _ in 0..<((turns - entry.quarterTurns + 4) % 4) { game.rotateInTray(piece: piece) }
             let id = game.takeFromTray(piece, to: home + table + nudge)
             return try #require(id)
@@ -85,7 +85,7 @@ private func allPieces(_ g: Game) -> [Int] {
 
     @Test func differentRotationOrDistantPiecesDoNotJoin() throws {
         var game = makeGame(rotates: true)
-        for piece in [7, 8, 20] { while game.trays[0].first(where: { $0.piece == piece })!.quarterTurns != 0 { game.rotateInTray(piece: piece) } }
+        for piece in [7, 8, 20] { while game.tray.first(where: { $0.piece == piece })!.quarterTurns != 0 { game.rotateInTray(piece: piece) } }
         let table = Point(5000, 5000)
         let a = game.takeFromTray(7, to: game.grid.home(of: 7) + table)!
         let b = game.takeFromTray(8, to: game.grid.home(of: 8) + table)!
@@ -121,22 +121,29 @@ private func allPieces(_ g: Game) -> [Int] {
         let id = game.takeFromTray(3, to: Point(0, 0))!
         game.rotate(group: id, around: Point(0, 0))
         #expect(game.group(id)!.quarterTurns == 0)
-        #expect(game.trays[0].allSatisfy { $0.quarterTurns == 0 })
+        #expect(game.tray.allSatisfy { $0.quarterTurns == 0 })
     }
 
-    @Test func traysAcceptSinglePiecesOnly() {
+    @Test func trayAcceptsSinglePiecesOnly() {
         var game = makeGame()
         let id = game.takeFromTray(3, to: Point(5000, 0))!
-        let returned = game.returnToTray(group: id, tray: 2)
+        let returned = game.returnToTray(group: id, at: 2)
         #expect(returned)
-        #expect(game.trays[2].map(\.piece) == [3])
-        game.moveBetweenTrays(piece: 3, to: 1)
-        #expect(game.trays[1].map(\.piece) == [3] && game.trays[2].isEmpty)
-        game.shuffleTray(0, seed: 9)
+        #expect(game.tray[2].piece == 3)
+        game.shuffleTray(seed: 9)
         for piece in [7, 8] { game.drop(group: game.takeFromTray(piece, to: game.grid.home(of: piece) + Point(4000, 0))!) }
-        let joinedReturned = game.returnToTray(group: game.groups[0].id, tray: 0)
+        let joinedReturned = game.returnToTray(group: game.groups[0].id)
         #expect(!joinedReturned)
         #expect(allPieces(game) == Array(0..<game.grid.pieceCount))
+    }
+
+    @Test func piecesFromFormerSortingTraysComeBack() throws {
+        let game = makeGame()
+        var save = try JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as! [String: Any]
+        let all = (save["trays"] as! [[Any]])[0]
+        save["trays"] = [Array(all[5...]), Array(all[..<2]), [], Array(all[2..<5])]
+        let opened = try JSONDecoder().decode(Game.self, from: JSONSerialization.data(withJSONObject: save))
+        #expect(opened.tray.count == game.tray.count && allPieces(opened) == allPieces(game))
     }
 
     @Test func saveRoundTripsMidGame() throws {
@@ -176,7 +183,7 @@ private func allPieces(_ g: Game) -> [Int] {
             if steps > count * 2 { Issue.record("does not converge"); return }
         }
         #expect(game.isComplete && game.progress == 1)
-        #expect(game.trays.allSatisfy(\.isEmpty) && game.groups.isEmpty)
+        #expect(game.tray.isEmpty && game.groups.isEmpty)
     }
 
     /// Plays like a person: loose placement with a sloppy hand, turning pieces, away from the frame.
@@ -186,7 +193,7 @@ private func allPieces(_ g: Game) -> [Int] {
         var random = SeededRandom(seed: seed)
         let table = Point(3000, 3000)
         var last = 0.0
-        while let entry = game.trays[0].first {
+        while let entry = game.tray.first {
             for _ in 0..<((4 - entry.quarterTurns) % 4) { game.rotateInTray(piece: entry.piece) }
             // Join next to where its neighbours already are, since joined groups may have shifted.
             let near = game.grid.neighbours(of: entry.piece).compactMap { game.group(containing: $0) }.first

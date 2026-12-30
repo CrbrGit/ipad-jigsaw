@@ -128,9 +128,8 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
 
     @Test func hintRevealsThePieceAndIsCounted() async throws {
         let model = try await makeModel(count: 48)
-        model.selectedTray = 2
         model.showHint()
-        #expect(model.selectedTray == 0 && model.game.hintsUsed == 1)
+        #expect(model.game.hintsUsed == 1)
     }
 
     /// The app may be closed after the last piece lands but before the result is recorded.

@@ -35,7 +35,7 @@ let vectors = Vectors(
     newGames: [false, true].map { rotates in
         let grid = PuzzleGrid(columns: 4, rows: 3, aspect: 1.5)
         let game = Game(picture: "sample", grid: grid, style: .classic, seed: 42, rotates: rotates)
-        return NewGameCase(grid: grid, seed: 42, rotates: rotates, tray: game.trays[0])
+        return NewGameCase(grid: grid, seed: 42, rotates: rotates, tray: game.tray)
     },
     daily: [(2001, 1, 1), (2026, 12, 29), (2028, 2, 29), (2028, 3, 1)].map { y, m, d in
         let number = Daily.dayNumber(year: y, month: m, day: d)

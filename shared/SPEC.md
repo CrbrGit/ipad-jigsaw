@@ -80,7 +80,7 @@ A piece's outline is top side, right side, bottom side reversed, left side rever
 
 ## Rules
 
-- A new game draws from `Random(seed xor 0x5A5A5A5A)`: shuffle all pieces into tray 0, then, if rotation is on, one `index(4)` of quarter turns per piece in tray order.
+- A new game draws from `Random(seed xor 0x5A5A5A5A)`: shuffle all pieces into the tray, then, if rotation is on, one `index(4)` of quarter turns per piece in tray order.
 - A loose group holds pieces with one shared `offset` and `quarterTurns`. A home-space point `p` is shown at `turn(p, quarterTurns) + offset`; one turn maps `(x, y)` to `(-y, x)`, clockwise on screen.
 - Snap distance is `0.24 * min(cellWidth, cellHeight)`.
 - A loose group *holds* when it is unrotated, `|offset|` is within the snap distance, and it contains a corner piece or a neighbour of a locked piece. A piece that lies right but touches nothing must not react.
@@ -107,7 +107,7 @@ JSON, version 2 (version 1 had other piece shapes). Shapes are never stored, sin
 | `style`, `seed`, `rotates` | Cut and options |
 | `locked` | Pieces already in place, ascending |
 | `groups` | Loose groups, bottom to top: `id`, `pieces`, `offset` {`x`, `y`}, `quarterTurns` |
-| `trays` | Four lists of {`piece`, `quarterTurns`}; the first is the main tray |
+| `trays` | One list holding the tray's list of {`piece`, `quarterTurns`}. Earlier saves have up to four lists; join them |
 | `hintsUsed`, `moves`, `elapsedSeconds`, `nextGroupID` | Counters |
 
 Every piece appears exactly once across `locked`, `groups` and `trays`; reject the save otherwise.

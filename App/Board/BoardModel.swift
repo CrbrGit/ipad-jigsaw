@@ -8,22 +8,16 @@ final class BoardModel {
     @ObservationIgnored private(set) var game: Game
     private(set) var elapsedSeconds: Double
     private(set) var progress: Double
-    private(set) var trayCounts: [Int]
+    private(set) var trayCount: Int
     let assets: BoardAssets
     @ObservationIgnored private(set) lazy var scene = BoardScene(model: self)
 
-    var selectedTray = 0 { didSet { if oldValue != selectedTray { scene.reloadTray(resetScroll: true) } } }
     var edgesOnly = false { didSet { if oldValue != edgesOnly { scene.reloadTray(resetScroll: true) } } }
     var showsGhost = false { didSet { scene.updateGhost() } }
     var table: TableStyle { didSet { scene.updateTable() } }
     var reduceMotion = false
     private(set) var isFinished = false
     @ObservationIgnored private(set) lazy var celebration = Celebration.next()
-    /// Tray buttons, in view coordinates, so pieces can be dropped onto them.
-    @ObservationIgnored var trayButtonFrames: [Int: CGRect] = [:]
-    /// Set while a single piece that could go into a tray is being dragged.
-    var isDraggingSinglePiece = false
-    var highlightedTray: Int?
 
     @ObservationIgnored var onChange: (Game) -> Void = { _ in }
     @ObservationIgnored var onFinish: (Game) -> Void = { _ in }
@@ -34,7 +28,7 @@ final class BoardModel {
         self.game = game
         elapsedSeconds = game.elapsedSeconds
         progress = game.progress
-        trayCounts = game.trays.map(\.count)
+        trayCount = game.tray.count
         self.assets = assets
         self.table = table
     }
@@ -42,8 +36,7 @@ final class BoardModel {
     var grid: PuzzleGrid { game.grid }
 
     var visibleTray: [TrayPiece] {
-        let pieces = game.trays[selectedTray]
-        return edgesOnly ? pieces.filter { grid.isEdge($0.piece) } : pieces
+        edgesOnly ? game.tray.filter { grid.isEdge($0.piece) } : game.tray
     }
 
     func tick(_ seconds: Double) {
@@ -53,8 +46,7 @@ final class BoardModel {
     }
 
     private func refreshControls() {
-        let counts = game.trays.map(\.count)
-        if trayCounts != counts { trayCounts = counts }
+        if trayCount != game.tray.count { trayCount = game.tray.count }
         if progress != game.progress { progress = game.progress }
     }
 
@@ -87,13 +79,13 @@ final class BoardModel {
     }
 
     /// `beforeVisible` is an index among the pieces currently shown in the tray.
-    func returnToTray(group id: Int, tray: Int, beforeVisible: Int?) -> Bool {
+    func returnToTray(group id: Int, beforeVisible: Int?) -> Bool {
         var index: Int?
-        if let beforeVisible, tray == selectedTray, visibleTray.indices.contains(beforeVisible) {
+        if let beforeVisible, visibleTray.indices.contains(beforeVisible) {
             let next = visibleTray[beforeVisible].piece
-            index = game.trays[tray].firstIndex { $0.piece == next }
+            index = game.tray.firstIndex { $0.piece == next }
         }
-        guard game.returnToTray(group: id, tray: tray, at: index) else { return false }
+        guard game.returnToTray(group: id, at: index) else { return false }
         changed()
         return true
     }
@@ -118,7 +110,7 @@ final class BoardModel {
     // MARK: Called by the controls
 
     func shuffleTray() {
-        game.shuffleTray(selectedTray, seed: .random(in: .min ... .max))
+        game.shuffleTray(seed: .random(in: .min ... .max))
         scene.reloadTray(resetScroll: true)
         changed()
     }
@@ -126,10 +118,7 @@ final class BoardModel {
     func showHint() {
         guard !isFinished, let hint = game.nextHint() else { return }
         game.countHint()
-        if let tray = game.trays.firstIndex(where: { $0.contains { $0.piece == hint.piece } }) {
-            selectedTray = tray
-            if edgesOnly, !grid.isEdge(hint.piece) { edgesOnly = false }
-        }
+        if edgesOnly, !grid.isEdge(hint.piece), game.tray.contains(where: { $0.piece == hint.piece }) { edgesOnly = false }
         scene.show(hint)
         changed()
     }
