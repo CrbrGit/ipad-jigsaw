@@ -151,3 +151,21 @@ private func testImage(width: Int = 900, height: Int = 600) -> CGImage {
         #expect(model.isFinished && saves == model.grid.pieceCount)
     }
 }
+
+@MainActor
+struct TodayTests {
+    @Test func theChoiceIsStoredUntilTheNextDay() throws {
+        let name = "today-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let day = Date(timeIntervalSince1970: 1_798_632_000), all = Catalog.shared.pictures
+        let first = try #require(Today(date: day, timeZone: .gmt).picture(finished: [], defaults: defaults))
+        #expect(Today(date: day, timeZone: .gmt).picture(finished: [first.id], defaults: defaults)?.id == first.id)
+        var seen: Set = [first.id]
+        for later in 1..<all.count {
+            let next = try #require(Today(date: day + Double(later) * 86_400, timeZone: .gmt).picture(finished: [], defaults: defaults))
+            seen.insert(next.id)
+        }
+        #expect(seen.count == all.count)
+    }
+}

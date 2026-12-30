@@ -9,6 +9,7 @@ struct PuzzlesView: View {
     @Query private var finished: [FinishedPuzzle]
     @State private var category: PictureCategory?
     @State private var today = Today()
+    @State private var daily: CatalogPicture?
 
     private var pictures: [CatalogPicture] {
         Catalog.shared.pictures.filter { category == nil || $0.category == category }
@@ -20,7 +21,7 @@ struct PuzzlesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if let daily = today.picture { DailyBanner(picture: daily, isDone: done.contains(daily.id)) }
+                    if let daily { DailyBanner(picture: daily, isDone: done.contains(daily.id)) }
                     if !saved.isEmpty { continueRow }
                     categoryPicker
                     LazyVGrid(columns: pictureColumns, spacing: 24) {
@@ -38,6 +39,7 @@ struct PuzzlesView: View {
             .navigationTitle("Puzzles")
         }
         .onChange(of: scenePhase) { today = Today() }
+        .onChange(of: today.dayNumber, initial: true) { daily = today.picture(finished: Set(finished.map(\.pictureID))) }
     }
 
     private var continueRow: some View {
@@ -87,7 +89,7 @@ struct PuzzlesView: View {
     }
 }
 
-/// The current day in the user's calendar, and its picture.
+/// The current day in the user's calendar.
 struct Today {
     let dayNumber: Int
 
@@ -98,9 +100,13 @@ struct Today {
         dayNumber = Daily.dayNumber(year: parts.year ?? 2001, month: parts.month ?? 1, day: parts.day ?? 1)
     }
 
-    var picture: CatalogPicture? {
+    /// The picture of this day. The first call of a day chooses it.
+    func picture(finished: Set<String>, defaults: UserDefaults = .standard) -> CatalogPicture? {
         let pictures = Catalog.shared.pictures
-        return pictures.isEmpty ? nil : pictures[Daily.index(day: dayNumber, count: pictures.count)]
+        let last = defaults.data(forKey: SettingKey.daily).flatMap { try? JSONDecoder().decode(DailyChoice.self, from: $0) }
+        let choice = DailyChoice.next(after: last, day: dayNumber, pictures: pictures.map(\.id), finished: finished, seed: .random(in: .min ... .max))
+        if choice != last { defaults.set(try? JSONEncoder().encode(choice), forKey: SettingKey.daily) }
+        return pictures.first { $0.id == choice?.picture }
     }
 }
 

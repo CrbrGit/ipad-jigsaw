@@ -7,13 +7,25 @@ struct RandomCase: Encodable { let seed: UInt32; let values: [UInt32] }
 struct GridCase: Encodable { let pieceCount: Int; let aspect: Double; let columns: Int; let rows: Int }
 struct CutCase: Encodable { let grid: PuzzleGrid; let style: CutStyle; let seed: UInt32; let outlines: [Outline] }
 struct NewGameCase: Encodable { let grid: PuzzleGrid; let seed: UInt32; let rotates: Bool; let tray: [TrayPiece] }
-struct DailyCase: Encodable { let year: Int; let month: Int; let day: Int; let dayNumber: Int; let count: Int; let index: Int }
+struct DailyCase: Encodable { let year: Int; let month: Int; let day: Int; let dayNumber: Int; let seed: UInt32 }
+struct DailyChoiceCase: Encodable { let day: Int; let pictures: [String]; let finished: [String]; let seed: UInt32; let picture: String }
+
+/// Sixteen days with eight pictures, two of them finished. Two more pictures arrive on the fifth day.
+func dailyChoices() -> [DailyChoiceCase] {
+    var last: DailyChoice?
+    return (0..<16).map { step in
+        let pictures = (0..<(step < 4 ? 8 : 10)).map { "p\($0)" }, finished = ["p1", "p6"], seed = UInt32(1000 + step)
+        last = DailyChoice.next(after: last, day: 9000 + step, pictures: pictures, finished: Set(finished), seed: seed)
+        return DailyChoiceCase(day: 9000 + step, pictures: pictures, finished: finished, seed: seed, picture: last!.picture)
+    }
+}
 struct Vectors: Encodable {
     let random: [RandomCase]
     let grids: [GridCase]
     let cuts: [CutCase]
     let newGames: [NewGameCase]
     let daily: [DailyCase]
+    let dailyChoices: [DailyChoiceCase]
 }
 
 let seeds: [UInt32] = [0, 1, 42, 4_294_967_295]
@@ -39,8 +51,9 @@ let vectors = Vectors(
     },
     daily: [(2001, 1, 1), (2026, 12, 29), (2028, 2, 29), (2028, 3, 1)].map { y, m, d in
         let number = Daily.dayNumber(year: y, month: m, day: d)
-        return DailyCase(year: y, month: m, day: d, dayNumber: number, count: 60, index: Daily.index(day: number, count: 60))
-    }
+        return DailyCase(year: y, month: m, day: d, dayNumber: number, seed: Daily.seed(day: number))
+    },
+    dailyChoices: dailyChoices()
 )
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

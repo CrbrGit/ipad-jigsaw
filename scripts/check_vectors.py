@@ -3,6 +3,7 @@
 
 If this passes, the spec is precise enough for another implementation to produce identical puzzles.
 """
+import datetime
 import json
 import math
 import pathlib
@@ -128,8 +129,15 @@ def main():
         tray = [{"piece": p, "quarterTurns": rnd.u32() % 4 if case["rotates"] else 0} for p in order]
         assert tray == case["tray"], case["rotates"]
     for case in data["daily"]:
-        rnd = Random(case["dayNumber"] // case["count"])
-        assert rnd.shuffled(range(case["count"]))[case["dayNumber"] % case["count"]] == case["index"], case
+        number = (datetime.date(case["year"], case["month"], case["day"]) - datetime.date(2001, 1, 1)).days
+        assert (number, number ^ 0xDA110000) == (case["dayNumber"], case["seed"]), case
+    known, shown = set(data["dailyChoices"][0]["pictures"]), {}
+    for case in data["dailyChoices"]:
+        waiting = [p for p in case["pictures"] if p not in shown]
+        group = [p for p in waiting if p not in known] or [p for p in waiting if p not in case["finished"]] or waiting
+        picture = group[Random(case["seed"]).u32() % len(group)] if group else min(case["pictures"], key=shown.get)
+        assert picture == case["picture"], case
+        shown[picture] = case["day"]
     print("vectors.json matches the independent implementation")
 
 

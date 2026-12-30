@@ -93,7 +93,15 @@ A piece's outline is top side, right side, bottom side reversed, left side rever
 
 ## Daily picture
 
-`day` counts from 1 January 2001 (day 0). Shuffle picture indexes `0..<count` with `Random(floor(day / count))` and take entry `day mod count`. The cut seed is `day xor 0xDA110000`.
+`day` counts from 1 January 2001 (day 0). The cut seed is `day xor 0xDA110000`.
+
+The device remembers the day and picture of the last choice, the day each picture was last shown, and which pictures existed at the very first choice (`known`). While the day is the same and the picture still exists, the choice stays. Otherwise take the first of these groups that is not empty, in catalog order, and pick entry `index(count)` of `Random(seed)` with any random seed:
+
+1. never shown and not `known`, that is, added later
+2. never shown and not finished by the player
+3. never shown
+
+If all were shown, take the one shown longest ago.
 
 ## Save format
 

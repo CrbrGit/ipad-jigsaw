@@ -208,10 +208,29 @@ private func allPieces(_ g: Game) -> [Int] {
         #expect(game.groups.count == 1)
     }
 
-    @Test func dailyPictureVisitsAllBeforeRepeating() {
+    @Test func dayNumbers() {
         #expect(Daily.dayNumber(year: 2001, month: 1, day: 1) == 0)
         #expect(Daily.dayNumber(year: 2028, month: 3, day: 1) - Daily.dayNumber(year: 2028, month: 2, day: 28) == 2)
-        let first = 60 * 150
-        #expect(Set((first..<first + 60).map { Daily.index(day: $0, count: 60) }).count == 60)
+    }
+
+    @Test func dailyPictureIsRememberedAndNewOnesComeFirst() throws {
+        var pictures = (0..<10).map { "p\($0)" }
+        let finished: Set = ["p2", "p5"]
+        var last: DailyChoice?, picks: [String] = []
+        func pick(_ day: Int) throws -> String {
+            last = DailyChoice.next(after: last, day: day, pictures: pictures, finished: finished, seed: .random(in: .min ... .max))
+            return try #require(last).picture
+        }
+        for day in 1...4 { picks.append(try pick(day)) }
+        pictures.insert("new", at: 3)
+        #expect(try pick(4) == picks[3], "an addition does not change today's picture")
+        #expect(try pick(5) == "new")
+        for day in 6...11 { picks.append(try pick(day)) }
+        #expect(Set(picks).count == 10 && Set(picks.suffix(2)) == finished, "all once, finished ones last")
+        #expect(try pick(12) == picks[0], "then the one shown longest ago")
+        pictures.removeAll { $0 == picks[0] }
+        #expect(try pick(12) != picks[0], "a removed picture is replaced")
+        let none = DailyChoice.next(after: nil, day: 1, pictures: [], finished: [], seed: 1)
+        #expect(none == nil)
     }
 }

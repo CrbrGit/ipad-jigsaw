@@ -7,6 +7,7 @@ enum SettingKey {
     static let pieceCount = "pieceCount"
     static let cutStyle = "cutStyle"
     static let rotates = "rotates"
+    static let daily = "daily"
 }
 
 /// Table surface behind the puzzle.
