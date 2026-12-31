@@ -101,7 +101,7 @@ struct MyPhotosView: View {
         Task {
             defer { isLoading = false }
             guard let data = try? await load(),
-                  let image = await Task.detached(operation: { PictureFiles.decode(data: data) }).value,
+                  let image = await PictureFiles.decoding({ PictureFiles.decode(data: data) }),
                   min(image.width, image.height) >= 200 else {
                 importFailed = true
                 return

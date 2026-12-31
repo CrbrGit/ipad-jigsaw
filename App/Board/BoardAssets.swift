@@ -15,7 +15,7 @@ nonisolated struct BoardAssets: Sendable {
 
     static func make(for game: Game) async -> BoardAssets? {
         await Task.detached(priority: .userInitiated) {
-            guard let picture = PictureFiles.load(game.picture) else { return nil }
+            guard let picture = await PictureFiles.decoding({ PictureFiles.load(game.picture) }) else { return nil }
             let cut = game.cut
             let scale = min(Double(picture.width) / game.grid.width, 2.6)
             let renderer = PieceRenderer(cut: cut, picture: picture, scale: scale)

@@ -16,6 +16,14 @@ nonisolated enum PictureFiles {
         return Catalog.shared.picture(id).map { LibraryFiles.standard.url(.pictures, $0) }
     }
 
+    private static let decoder = DispatchQueue(label: "pictures", qos: .userInitiated)
+
+    /// Runs `work`, which decodes pictures, one after the other on a thread of its own. The system's HEIC decoder may wait
+    /// for the few threads that Swift's tasks share, so when tasks decode on all of them, everything stands still for good.
+    static func decoding<Result: Sendable>(_ work: @escaping @Sendable () -> Result) async -> Result {
+        await withCheckedContinuation { done in decoder.async { done.resume(returning: work()) } }
+    }
+
     /// Decodes at a reduced size without loading the full picture first. Applies the camera orientation.
     static func decode(_ source: CGImageSource, maxPixels: Int) -> CGImage? {
         CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -23,7 +31,18 @@ nonisolated enum PictureFiles {
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-        ] as CFDictionary)
+        ] as CFDictionary).flatMap(plain)
+    }
+
+    /// The same picture as plain pixels. Otherwise it may still be undecoded, and would be decoded by whoever draws it first.
+    private static func plain(_ image: CGImage) -> CGImage? {
+        let own = image.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
+        guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: own ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        context.setBlendMode(.copy)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
     }
 
     static func load(_ id: String, maxPixels: Int = maxPixels) -> CGImage? {
@@ -73,7 +92,7 @@ final class Thumbnails {
     /// Like `image`, but for lists: may be a smaller version, and one missing on the device is fetched.
     func small(_ id: String, pixels: Int) async -> CGImage? {
         if let hit = cachedSmall(id, pixels: pixels) { return hit }
-        let load = { await Task.detached(priority: .userInitiated) { PictureFiles.loadSmall(id, maxPixels: pixels) }.value }
+        let load = { await PictureFiles.decoding { PictureFiles.loadSmall(id, maxPixels: pixels) } }
         var image = await load()
         if image == nil, await PictureLibrary.shared.ensure(id, .thumbs) { image = await load() }
         // Something smaller than wished is not remembered, since the large version may arrive.
@@ -89,7 +108,7 @@ final class Thumbnails {
 
     func image(_ id: String, pixels: Int) async -> CGImage? {
         if let hit = cached(id, pixels: pixels) { return hit }
-        let image = await Task.detached(priority: .userInitiated) { PictureFiles.load(id, maxPixels: pixels) }.value
+        let image = await PictureFiles.decoding { PictureFiles.load(id, maxPixels: pixels) }
         if let image { cache.setObject(image, forKey: "\(id)@\(pixels)" as NSString) }
         return image
     }
