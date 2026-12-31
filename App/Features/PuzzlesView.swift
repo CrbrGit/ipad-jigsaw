@@ -87,7 +87,7 @@ struct PuzzlesView: View {
             Label("No pictures yet", systemImage: "photo.on.rectangle")
         } description: {
             if library.isUsed {
-                Text("The pictures come from this app's own server. Check the internet connection, then open the app again.")
+                Text("The pictures come from the internet. Check the connection, then open the app again.")
             } else {
                 Text("Make puzzles from your own pictures")
             }

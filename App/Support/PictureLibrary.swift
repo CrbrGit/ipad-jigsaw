@@ -1,15 +1,19 @@
 import Foundation
 import Observation
 
-/// Fetches the picture list and pictures from the one server this app knows. The only file that uses the network.
+/// Fetches the picture list and pictures from the two places this app knows. The only file that uses the network.
 nonisolated struct LibraryClient: Sendable {
     enum Failure: Error { case unreachable }
 
+    /// The list and the small pictures.
     let base: URL
+    /// The large pictures.
+    let large: URL
     private let session: URLSession
 
-    init(base: URL, configuration: URLSessionConfiguration = .ephemeral, patience: TimeInterval = 8) {
+    init(base: URL, large: URL? = nil, configuration: URLSessionConfiguration = .ephemeral, patience: TimeInterval = 8) {
         self.base = base
+        self.large = large ?? base
         // Nothing is remembered between requests, and a server that does not answer is given up soon.
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
@@ -20,12 +24,36 @@ nonisolated struct LibraryClient: Sendable {
         session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }
 
-    /// The file, or nil when the server does not have it. Throws when the server cannot be used now.
-    func file(_ path: String, version: String) async throws -> Data? {
-        let url = base.appending(path: path).appending(queryItems: [URLQueryItem(name: "v", value: version)])
-        guard let (data, response) = try? await session.data(from: url), let status = (response as? HTTPURLResponse)?.statusCode,
-              status < 500 else { throw Failure.unreachable }
-        return status == 200 ? data : nil
+    func list() async throws -> Data? {
+        try await file("catalog.json", at: base, version: "\(Int(Date.now.timeIntervalSince1970))", most: 5_000_000)
+    }
+
+    func file(_ kind: LibraryFiles.Kind, _ picture: CatalogPicture) async throws -> Data? {
+        try await file("\(kind.rawValue)/\(picture.id.dropFirst(2).prefix(2))/\(picture.id).jpg", at: kind == .thumbs ? base : large,
+                       version: picture.version, most: kind == .thumbs ? 1_000_000 : 5_000_000)
+    }
+
+    /// The file, or nil when the server does not have it or it has more than `most` bytes. Throws when the server cannot be used now,
+    /// which includes that it wants fewer requests.
+    private func file(_ path: String, at place: URL, version: String, most: Int) async throws -> Data? {
+        let url = place.appending(path: path).appending(queryItems: [URLQueryItem(name: "v", value: version)])
+        guard let (bytes, response) = try? await session.bytes(from: url), let status = (response as? HTTPURLResponse)?.statusCode,
+              status < 500, status != 403, status != 429 else { throw Failure.unreachable }
+        guard status == 200, response.expectedContentLength <= most else {
+            bytes.task.cancel()
+            return nil
+        }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                guard data.count < most else {
+                    bytes.task.cancel()
+                    return nil
+                }
+                data.append(byte)
+            }
+        } catch { throw Failure.unreachable }
+        return data
     }
 
     private final class NoRedirects: NSObject, URLSessionTaskDelegate {
@@ -100,7 +128,8 @@ nonisolated struct LibraryList: Codable {
     }
 }
 
-/// Pictures from the server: all small ones, and the large ones likely to be played next, are kept on the device.
+/// Pictures from the server: those likely to be played next are fetched in advance, small ones also when they come into view.
+/// What was fetched small stays on the device.
 /// When the server cannot be reached, everything here simply stays as it is.
 @Observable
 final class PictureLibrary {
@@ -120,14 +149,14 @@ final class PictureLibrary {
         #if DEBUG
         if LaunchOption.uiTesting.isSet { SampleLibrary.make(in: .standard) }
         #endif
-        return PictureLibrary(base: configuredBase, files: .standard)
+        return PictureLibrary(base: configured("LibraryURL"), large: configured("LibraryLargeURL"), files: .standard)
     }()
     /// Up to this many pictures are all kept on the device.
     static let keepAll = 150
 
-    private static var configuredBase: URL? {
-        // Tests never talk to the real server. A build without an address stays offline for good.
-        guard !LaunchOption.uiTesting.isSet, let text = Bundle.main.object(forInfoDictionaryKey: "LibraryURL") as? String,
+    private static func configured(_ key: String) -> URL? {
+        // Tests never talk to the real server: debug builds have no address, and a build without one stays offline for good.
+        guard !LaunchOption.uiTesting.isSet, let text = Bundle.main.object(forInfoDictionaryKey: key) as? String,
               let url = URL(string: text), url.scheme == "https", url.host() != nil else { return nil }
         return url
     }
@@ -144,9 +173,9 @@ final class PictureLibrary {
     @ObservationIgnored private var updating = false
     @ObservationIgnored private var next: Needs?
 
-    init(base: URL?, files: LibraryFiles, client: LibraryClient? = nil) {
+    init(base: URL?, large: URL? = nil, files: LibraryFiles, client: LibraryClient? = nil) {
         self.files = files
-        self.client = client ?? base.map { LibraryClient(base: $0) }
+        self.client = client ?? base.map { LibraryClient(base: $0, large: large) }
         Catalog.offer(files.readList())
         findStored()
     }
@@ -178,7 +207,7 @@ final class PictureLibrary {
 
     /// Takes over the server's list. False when the server cannot be used now.
     private func refresh(_ client: LibraryClient, _ needs: Needs) async -> Bool {
-        guard let data = try? await client.file("catalog.json", version: "\(Int(Date.now.timeIntervalSince1970))"),
+        guard let data = try? await client.list(),
               let fresh = try? LibraryList.decode(data) else { return false }
         let ids = Set(fresh.map(\.id)), used = needs.games.union(needs.finished), before = pictures
         let list = fresh + before.filter { !ids.contains($0.id) && used.contains($0.id) }.map(\.leaving)
@@ -193,11 +222,12 @@ final class PictureLibrary {
 
     private func synchronize(_ client: LibraryClient, _ needs: Needs) async -> Bool {
         let all = pictures, offered = all.filter { $0.gone != true }, gone = all.filter { $0.gone == true }
-        var wanted = offered
+        var wanted = offered, small = offered
         if offered.count > Self.keepAll {
             var seen = Set<String>()
             let byID = Dictionary(uniqueKeysWithValues: offered.map { ($0.id, $0) })
             wanted = (Array(needs.games) + needs.upcoming + needs.recent).filter { seen.insert($0).inserted }.compactMap { byID[$0] }
+            small = wanted + needs.finished.filter { !seen.contains($0) }.compactMap { byID[$0] }
         }
         let files = files, keep = wanted + gone
         await Task.detached(priority: .utility) {
@@ -206,7 +236,7 @@ final class PictureLibrary {
         }.value
         findStored()
         guard await fetch(client, .pictures, wanted) else { return false }
-        return await fetch(client, .thumbs, offered)
+        return await fetch(client, .thumbs, small)
     }
 
     /// Four at a time. False as soon as the server fails or nothing can be stored.
@@ -232,7 +262,7 @@ final class PictureLibrary {
     /// True when stored, false when the server lacks it, nil when going on makes no sense.
     private nonisolated static func fetch(_ client: LibraryClient, _ files: LibraryFiles, _ kind: LibraryFiles.Kind, _ picture: CatalogPicture) async -> Bool? {
         do {
-            guard let data = try await client.file("\(kind.rawValue)/\(picture.id).jpg", version: picture.version) else { return false }
+            guard let data = try await client.file(kind, picture) else { return false }
             // Not a picture, such as the error page of something in between.
             guard data.starts(with: [0xFF, 0xD8]), PictureFiles.decode(data: data, maxPixels: 16) != nil else { return false }
             try files.write(data, kind, picture)

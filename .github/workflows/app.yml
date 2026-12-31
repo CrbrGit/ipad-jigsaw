@@ -21,7 +21,7 @@ on:
         type: string
         default: ""
       ipa:
-        description: Also build the unsigned ipa, into a draft release
+        description: Also build the unsigned ipa
         type: boolean
         default: false
 
@@ -69,26 +69,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The ipa contains the address of the picture library. Only people who may write to this repository see a draft release:
-  # never publish it, and never attach the ipa to the run, where everyone could download it.
   ipa:
     if: inputs.ipa
     needs: app
     runs-on: xcode-27
     timeout-minutes: 20
-    permissions:
-      contents: write
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v7
       - run: command -v xcodegen || brew install --quiet xcodegen
-      - name: Unsigned ipa
-        env:
-          LIBRARY_URL: ${{ secrets.LIBRARY_URL }}
-        run: scripts/build.sh ipa
-      - name: Draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "ipa-$GITHUB_RUN_NUMBER" build/Jigsaw.ipa --draft --target "$GITHUB_SHA" --title "ipa $GITHUB_RUN_NUMBER, do not publish" --notes "Contains the address of the picture library."
+      - run: scripts/build.sh ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ipa
+          path: build/Jigsaw.ipa
+          if-no-files-found: error
+          retention-days: 7

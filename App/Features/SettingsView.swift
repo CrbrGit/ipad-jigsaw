@@ -33,7 +33,7 @@ struct SettingsView: View {
                     Text("Picture Credits")
                 } footer: {
                     if library.isUsed {
-                        Text("No ads, no purchases, no tracking. This app only connects to its own server, to fetch new pictures; your pictures and results stay on this iPad.")
+                        Text("No ads, no purchases, no tracking. This app only connects to GitHub, to fetch pictures; your pictures and results stay on this iPad.")
                     } else {
                         Text("No ads, no purchases, no tracking. This app never connects to the internet; your pictures and results stay on this iPad.")
                     }

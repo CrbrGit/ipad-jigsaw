@@ -1,9 +1,9 @@
 # Jigsaw
 
-A jigsaw puzzle app for iPad (iPadOS 26 or later), in English and French. No ads, no purchases, no tracking. The pictures come from a library on your own server; after the first launch the app also works offline.
+A jigsaw puzzle app for iPad (iPadOS 26 or later), in English and French. No ads, no purchases, no tracking. The pictures come from a library on GitHub; after the first launch the app also works offline.
 
 - 12 to 500 pieces, classic or irregular cut, optional piece rotation
-- Pictures from your server, a puzzle of the day, and puzzles from your own photos
+- Thousands of free pictures, a puzzle of the day, and puzzles from your own photos
 - Hints, edges-only filter, reference picture, autosave
 - Gallery of finished puzzles, best times and milestones
 
@@ -12,7 +12,7 @@ A jigsaw puzzle app for iPad (iPadOS 26 or later), in English and French. No ads
 
 The pictures here are samples drawn for the automated tests.
 
-See also the [web version](https://github.com/CrbrGit/ipad-jigsaw-web), which also makes the picture library, and its sister, a [colouring app](https://github.com/CrbrGit/ipad-coloring-web).
+See also the [web version](https://github.com/CrbrGit/ipad-jigsaw-web) and its sister, a [colouring app](https://github.com/CrbrGit/ipad-coloring-web).
 
 ## Layout
 
@@ -36,7 +36,9 @@ Engine tests need only the Swift toolchain: `swift test --package-path Packages/
 
 ## Pictures
 
-The app itself contains none. Set `LIBRARY_URL` when building the ipa, for example `LIBRARY_URL=https://example.org/puzzle/library/ scripts/build.sh ipa`; the GitHub workflow `App`, started with `ipa`, takes it from the secret of that name and puts the ipa into a draft release, since the address can be read from it. The library is the folder made by the web version's `library/` program. The app looks for new pictures when it is opened, keeps all small ones and the large ones likely to be played next, and simply goes on without when the server is down. **Without an address the app never uses the network and offers only the player's own photos.**
+The app itself contains none. They come from [ipad-jigsaw-pictures](https://github.com/CrbrGit/ipad-jigsaw-pictures), more than 4,000 of them. The two addresses are fixed in `project.yml`, so that only a new version of the app can change them. Debug builds have none: they never use the network and offer only the player's own photos.
+
+The app looks for new pictures when it is opened. It keeps the large ones likely to be played next, fetches small ones when they come into view, and simply goes on without when there is no connection. It takes no file larger than expected and follows no redirects.
 
 ## Adding a language
 

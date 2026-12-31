@@ -181,6 +181,8 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
 
     private func id(_ n: Int) -> String { "p-" + String(repeating: "0", count: 16 - String(n).count) + String(n) }
 
+    private func path(_ kind: String, _ n: Int) -> String { "/puzzle/library/\(kind)/\(id(n).dropFirst(2).prefix(2))/\(id(n)).jpg" }
+
     private func serve(_ numbers: [Int], extra: String = "") throws {
         let jpeg = try #require(SampleLibrary.jpeg(testImage()))
         let entries = numbers.map { #"{"id":"\#(id($0))","version":"0123456789","category":"Family","title":{"en":"Picture \#($0)"}}"# }
@@ -188,7 +190,7 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
         StubServer.answers.withLock { answers in
             answers = ["/puzzle/library/catalog.json": (200, list)]
             for number in numbers {
-                for kind in ["pictures", "thumbs"] { answers["/puzzle/library/\(kind)/\(id(number)).jpg"] = (200, jpeg) }
+                for kind in ["pictures", "thumbs"] { answers[path(kind, number)] = (200, jpeg) }
             }
         }
     }
@@ -250,12 +252,14 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
         let library = open()
         await library.update(.init(games: [id(1)], upcoming: [id(2), id(3)], recent: [id(3), id(4)]))
         #expect(library.stored == [id(1), id(2), id(3), id(4)])
-        #expect(all.allSatisfy { files.has(.thumbs, Catalog.shared.picture(id($0))!) })
+        #expect(all.filter { files.has(.thumbs, Catalog.shared.picture(id($0))!) } == [1, 2, 3, 4], "the other small ones wait until they are seen")
+        #expect(await library.ensure(id(9), .thumbs))
         #expect(!library.isStored(id(9)))
         #expect(await library.ensure(id(9)))
         #expect(library.isStored(id(9)))
         await library.update(.init(upcoming: [id(2)], recent: [id(9)]))
         #expect(library.stored == [id(2), id(9)])
+        #expect(files.has(.thumbs, Catalog.shared.picture(id(4))!), "small ones stay")
     }
 
     @Test func uselessAnswersChangeNothing() async throws {
@@ -270,11 +274,17 @@ nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
         }
         // An error page instead of a picture is not stored.
         try serve([1, 2, 3])
-        StubServer.answers.withLock { $0["/puzzle/library/pictures/\(id(3)).jpg"] = (200, Data("<html>".utf8)) }
+        StubServer.answers.withLock { $0[path("pictures", 3)] = (200, Data("<html>".utf8)) }
         let library = open()
         await library.update(.init())
         #expect(offered.count == 3 && library.stored == [id(1), id(2)])
         #expect(await !library.ensure(id(3)))
+        // Nor is a picture that is far too large.
+        let jpeg = try #require(SampleLibrary.jpeg(testImage()))
+        StubServer.answers.withLock { $0[path("pictures", 3)] = (200, jpeg + Data(count: 5_000_000)) }
+        #expect(await !library.ensure(id(3)))
+        StubServer.answers.withLock { $0[path("pictures", 3)] = (200, jpeg) }
+        #expect(await library.ensure(id(3)))
     }
 
     /// A server that takes connections but never says anything, and one that does not run at all.

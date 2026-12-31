@@ -12,8 +12,14 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_EMIT_LOC_STRINGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    # Address of the picture library, ending in a slash. Empty: the app never uses the network and has only the player's own photos.
+    # Where the pictures come from, ending in a slash: the list and small ones, and the large ones. Fixed on purpose: only a new
+    # version of the app can change it. Empty, as in debug builds: the app never uses the network and has only the player's own photos.
     LIBRARY_URL: ""
+    LIBRARY_LARGE_URL: ""
+  configs:
+    Release:
+      LIBRARY_URL: https://crbrgit.github.io/ipad-jigsaw-pictures/
+      LIBRARY_LARGE_URL: https://raw.githubusercontent.com/CrbrGit/ipad-jigsaw-pictures/main/
 packages:
   JigsawCore: { path: Packages/JigsawCore }
 targets:
@@ -39,6 +45,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         LibraryURL: $(LIBRARY_URL)
+        LibraryLargeURL: $(LIBRARY_LARGE_URL)
         LSApplicationCategoryType: public.app-category.puzzle-games
     settings:
       base:
