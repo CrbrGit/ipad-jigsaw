@@ -20,10 +20,6 @@ on:
         description: Run only this test target
         type: string
         default: ""
-      ipa:
-        description: Also build the unsigned ipa
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -54,11 +50,6 @@ jobs:
           DEVICE: ${{ inputs.oldest && 'iPad Air (3rd generation)' || inputs.device }}
           ONLY: ${{ inputs.only }}
         run: scripts/watch_connections.sh scripts/build.sh test "$DEVICE" "$ONLY"
-      - name: Unsigned ipa
-        if: inputs.ipa
-        env:
-          LIBRARY_URL: ${{ secrets.LIBRARY_URL }}
-        run: scripts/build.sh ipa
       - name: Collect screenshots
         if: ${{ !cancelled() && inputs.tests }}
         run: |
@@ -71,12 +62,5 @@ jobs:
         with:
           name: screenshots
           path: build/screenshots
-          if-no-files-found: ignore
-          retention-days: 7
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && inputs.ipa }}
-        with:
-          name: ipa
-          path: build/Jigsaw.ipa
           if-no-files-found: ignore
           retention-days: 7
