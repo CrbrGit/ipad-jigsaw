@@ -26,7 +26,7 @@ case "${1:-sim}" in
     rm -rf "$out"
     set +e
     xcodebuild test-without-building "${common[@]}" -destination "platform=iOS Simulator,name=$device${SIMULATOR_OS:+,OS=$SIMULATOR_OS}" \
-      -resultBundlePath "$out" ${only[@]+"${only[@]}"} | grep -E '^(Test|✔|✘|◇ Test run|\*\*)|error:|failed|passed'
+      -resultBundlePath "$out" ${only[@]+"${only[@]}"} | grep --line-buffered -E '^(Test|✔|✘|◇ Test run|\*\*)|error:|failed|passed'
     status=${PIPESTATUS[0]}
     set -e
     xcrun xcresulttool get test-results summary --path "$out" | grep -E '"(result|passedTests|failedTests|skippedTests)"'
