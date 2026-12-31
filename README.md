@@ -7,6 +7,10 @@ A jigsaw puzzle app for iPad (iPadOS 26 or later), in English and French. No ads
 - Hints, edges-only filter, reference picture, autosave
 - Gallery of finished puzzles, best times and milestones
 
+> **Status:** the latest version builds, but has not passed its automated tests yet.
+
+See also the [web version](https://github.com/CrbrGit/ipad-jigsaw-web), which also makes the picture library, and its sister, a [colouring app](https://github.com/CrbrGit/ipad-coloring-web).
+
 ## Layout
 
 | Path | Contents |
@@ -38,3 +42,7 @@ Add it to `shared/Localizable.xcstrings` and to `CFBundleLocalizations` in `proj
 ## Picture credits
 
 Author, source and licence of a picture come from the library and are shown in the app before a puzzle starts, under "About this picture".
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). Pictures are not part of it: each keeps its own licence, shown in the app.
