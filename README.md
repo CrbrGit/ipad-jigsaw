@@ -29,7 +29,7 @@ Engine tests need only the Swift toolchain: `swift test --package-path Packages/
 
 ## Pictures
 
-The app itself contains none. Set `LIBRARY_URL` when building the ipa, for example `LIBRARY_URL=https://example.org/puzzle/library/ scripts/build.sh ipa` (the address can be read from the finished ipa, so the GitHub workflow builds none). The library is the folder made by the web version's `library/` program. The app looks for new pictures when it is opened, keeps all small ones and the large ones likely to be played next, and simply goes on without when the server is down. **Without an address the app never uses the network and offers only the player's own photos.**
+The app itself contains none. Set `LIBRARY_URL` when building the ipa, for example `LIBRARY_URL=https://example.org/puzzle/library/ scripts/build.sh ipa`; the GitHub workflow `App`, started with `ipa`, takes it from the secret of that name and puts the ipa into a draft release, since the address can be read from it. The library is the folder made by the web version's `library/` program. The app looks for new pictures when it is opened, keeps all small ones and the large ones likely to be played next, and simply goes on without when the server is down. **Without an address the app never uses the network and offers only the player's own photos.**
 
 ## Adding a language
 
