@@ -7,7 +7,7 @@ import SwiftUI
 struct BoardLoader: View {
     let game: Game
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(SettingKey.animations) private var animations = true
     @AppStorage(SettingKey.table) private var table = TableStyle.slate
     @State private var model: BoardModel?
     @State private var failed = false
@@ -33,7 +33,7 @@ struct BoardLoader: View {
             _ = await PictureLibrary.shared.ensure(game.picture)
             guard let assets = await BoardAssets.make(for: game) else { failed = true; return }
             let model = BoardModel(game: game, assets: assets, table: table)
-            model.reduceMotion = reduceMotion
+            model.reduceMotion = !animations
             self.model = model
         }
     }
@@ -47,6 +47,7 @@ struct BoardView: View {
     @AppStorage(SettingKey.showTimer) private var showsTimer = true
     @AppStorage(SettingKey.table) private var table = TableStyle.slate
     @AppStorage(SettingKey.sounds) private var sounds = true
+    @AppStorage(SettingKey.animations) private var animations = true
     @State private var showsReference = false
     @State private var result: FinishSummary?
     @State private var saveFailed = false
@@ -91,6 +92,7 @@ struct BoardView: View {
         .statusBarHidden()
         .onAppear(perform: connect)
         .onChange(of: table) { model.table = table }
+        .onChange(of: animations) { model.reduceMotion = !animations }
         .onChange(of: scenePhase) { if scenePhase == .active { model.scene.layout() } else { save(model.game) } }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -161,6 +163,7 @@ struct BoardView: View {
                     Menu("Table Options", systemImage: "slider.horizontal.3") {
                         Toggle("Faint Picture on the Table", systemImage: "square.on.square.dashed", isOn: $model.showsGhost)
                         Toggle("Sounds", systemImage: "speaker.wave.2", isOn: $sounds)
+                        Toggle("Animations", systemImage: "sparkles", isOn: $animations)
                         Toggle("Show Timer", systemImage: "clock", isOn: $showsTimer)
                         Picker(selection: $table) {
                             ForEach(TableStyle.allCases) { Text($0.title).tag($0) }

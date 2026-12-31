@@ -2,6 +2,8 @@ import SwiftUI
 
 enum SettingKey {
     static let sounds = "sounds"
+    /// Whatever the system asks for: the game is dull without them.
+    static let animations = "animations"
     static let showTimer = "showTimer"
     static let table = "table"
     static let pieceCount = "pieceCount"

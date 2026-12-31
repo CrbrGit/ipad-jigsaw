@@ -281,6 +281,22 @@
         }
       }
     },
+    "Animations": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animations"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animations"
+          }
+        }
+      }
+    },
     "Art": {
       "localizations": {
         "en": {

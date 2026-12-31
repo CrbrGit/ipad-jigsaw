@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage(SettingKey.sounds) private var sounds = true
+    @AppStorage(SettingKey.animations) private var animations = true
     @AppStorage(SettingKey.showTimer) private var showsTimer = true
     @AppStorage(SettingKey.table) private var table = TableStyle.slate
 
@@ -18,6 +19,7 @@ struct SettingsView: View {
             Form {
                 Section("Playing") {
                     Toggle("Sounds", isOn: $sounds)
+                    Toggle("Animations", isOn: $animations)
                     Toggle("Show Timer", isOn: $showsTimer)
                     Picker("Table", selection: $table) {
                         ForEach(TableStyle.allCases) { Text($0.title).tag($0) }
